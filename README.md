@@ -1,40 +1,75 @@
 # cms
 
-Strapi 5 (Community Edition, TypeScript) CMS for motmaina and dr_tariq content. Own MySQL 8 database (`utf8mb4_unicode_ci`).
+Strapi 5 (Community Edition, TypeScript) CMS for motmaina and dr_tariq content.
 The NestJS backend is the only consumer. Plan: `motmaina/docs/strapi-cms-integration/plan-strapi-cms-20261022.md`.
 
-## Run locally
+## Quick start (Docker)
 
-Requires Node 22 (`.nvmrc`; Strapi supports 20-24) and a MySQL 8 database created with `utf8mb4_unicode_ci`.
+Requires Docker with Compose. Runs MySQL 8.4 + Strapi locally; no Node or MySQL install needed.
+
+```bash
+cp .env.example .env              # then fill the Strapi secrets (see "Env keys")
+docker compose up -d --build      # first run builds the image (a few minutes)
+```
+
+Open **http://localhost:1337/admin**. On first start Strapi asks you to register the first admin (becomes Super Admin).
+
+| What | URL / address |
+|---|---|
+| Admin panel | http://localhost:1337/admin |
+| REST API | http://localhost:1337/api/... (needs an API token; nothing is public) |
+| Health check | http://localhost:1337/_health (204 = up) |
+| MySQL (from host) | `127.0.0.1:3308`, user `cms` / `root`, password `cms-local`, database `cms` |
+
+Common commands:
+
+```bash
+docker compose ps                 # status (both services should be "healthy")
+docker compose logs -f strapi     # Strapi logs
+docker compose down               # stop, keep data
+docker compose down -v            # stop and wipe data (DB + uploads) -> register admin again
+docker compose up -d --build      # rebuild after code changes
+```
+
+Notes:
+- Compose is self-contained: it ignores the `DATABASE_*` values in `.env` and always uses its own MySQL (`cms` database, utf8mb4_unicode_ci). The `.env` is only used for the Strapi secrets.
+- Ports: change with `STRAPI_HOST_PORT` (default 1337) and `MYSQL_HOST_PORT` (default 3308) in `.env`. MySQL is bound to localhost only.
+- Local DB password defaults to `cms-local` (dev only); override with `LOCAL_DB_PASSWORD`.
+- `docker/mysql-init/*.sql` runs only when the MySQL volume is first created: it adds empty `legacy_drt` and `legacy_mtm` schemas for the content import (cms M4.1).
+- Uploads are stored in the `uploads` volume until the OSS provider is configured (cms M2.2).
+
+## Run without Docker (external DB, e.g. TiDB Cloud)
+
+Requires Node 22 (`.nvmrc`; Strapi supports 20-24) and a MySQL-compatible database with a `cms` database (`utf8mb4_unicode_ci`).
 
 ```bash
 nvm use
-cp .env.example .env     # fill in every value
+cp .env.example .env              # fill secrets + DATABASE_* (DATABASE_SSL=true for TiDB Cloud)
 npm install
-npm run develop          # http://localhost:1337/admin
-npm run build            # production admin build
+npm run develop                   # http://localhost:1337/admin (auto-reload, content-type builder enabled)
 ```
 
-Generate secrets (APP_KEYS = 4 comma-separated values) with `openssl rand -base64 16`.
-
-## Docker
-
-```bash
-cp .env.example .env     # fill in; DATABASE_PASSWORD is also the MySQL root password
-docker build .           # production image (multi-stage, non-root `node`)
-docker compose up -d     # MySQL 8.4 + Strapi -> http://localhost:1337/admin (health: /_health)
-docker compose down      # keeps volumes (mysql-data, uploads); add -v to wipe
-```
-
-- Compose overrides `HOST`, `PORT`, `DATABASE_HOST/PORT/USERNAME` for the container network; the `.env` values (e.g. `127.0.0.1`) are for `npm run develop`. The compose app DB user is `cms`; `DATABASE_USERNAME=root` in `.env` is fine for host-side dev only.
-- MySQL runs utf8mb4 / utf8mb4_unicode_ci and is published on host port `MYSQL_HOST_PORT` (default 3308); Strapi on `STRAPI_HOST_PORT` (default 1337).
-- `docker/mysql-init/*.sql` runs only on first init of the volume: creates empty `legacy_drt` and `legacy_mtm` (import staging, cms M4.1) and grants `cms` on them.
-- Image tag convention for deploy (cms M1.3), mirroring backend: `ghcr.io/<owner>/cms:<env>-<sha>` and `:<env>-latest`, linux/amd64.
+Production build: `npm run build && npm run start`.
+Stop the Docker stack first (or change `STRAPI_HOST_PORT`), both use port 1337.
 
 ## Env keys
 
-`HOST`, `PORT`, `APP_KEYS`, `API_TOKEN_SALT`, `ADMIN_JWT_SECRET`, `TRANSFER_TOKEN_SALT`, `JWT_SECRET`, `ENCRYPTION_KEY`,
-`DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`.
-Optional: `DATABASE_POOL_MIN`, `DATABASE_POOL_MAX`, `MYSQL_HOST_PORT`, `STRAPI_HOST_PORT` (compose only).
+| Key | Purpose |
+|---|---|
+| `APP_KEYS` | Signs cookies/sessions. 4 comma-separated random values |
+| `ADMIN_JWT_SECRET` | Signs admin login tokens |
+| `API_TOKEN_SALT` | Hashes API tokens. Changing it invalidates every token |
+| `ENCRYPTION_KEY` | Lets admins view API tokens again after creation |
+| `TRANSFER_TOKEN_SALT` | Hashes tokens for `strapi transfer` |
+| `JWT_SECRET` | Users & Permissions plugin tokens |
+| `HOST`, `PORT` | Server bind (`0.0.0.0`, `1337`) |
+| `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `DATABASE_SSL` | DB for `npm run develop` / deployed envs (ignored by compose) |
+| `DATABASE_POOL_MIN`, `DATABASE_POOL_MAX` | Optional pool size (default 2 / 10) |
+| `STRAPI_HOST_PORT`, `MYSQL_HOST_PORT`, `LOCAL_DB_PASSWORD` | Optional, compose only |
 
+Generate each secret with `openssl rand -base64 16`. Use different values per environment and never change `API_TOKEN_SALT` after go-live.
 Never commit `.env`.
+
+## Deploy
+
+Image tag convention (cms M1.3), mirroring backend: `ghcr.io/<owner>/cms:<env>-<sha>` and `:<env>-latest`, linux/amd64.
