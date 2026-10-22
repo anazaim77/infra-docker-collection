@@ -1,7 +1,7 @@
 # Motmaina CMS
 
 CMS for motmaina and dr_tariq content, built on Strapi 5 (Community Edition, TypeScript).
-The NestJS backend is the only consumer. Plan: `motmaina/docs/strapi-cms-integration/plan-strapi-cms-20261022.md`.
+The NestJS backend is the only consumer.
 
 ## Quick start (Docker)
 
