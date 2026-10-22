@@ -1,4 +1,4 @@
-# cms - agent notes
+# Motmaina CMS - agent notes
 
 - Stack: Strapi 5.59 CE, TypeScript, MySQL 8 (`utf8mb4_unicode_ci`), Node 22, npm.
 - Conventions: kebab-case API IDs, snake_case `collectionName`, camelCase fields. Legacy id fields: admin-hidden, not `private`.

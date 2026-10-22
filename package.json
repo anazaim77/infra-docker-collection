@@ -1,8 +1,8 @@
 {
-  "name": "cms",
+  "name": "motmaina-cms",
   "version": "0.1.0",
   "private": true,
-  "description": "A Strapi application",
+  "description": "Motmaina CMS (Strapi 5) for motmaina and dr_tariq content",
   "scripts": {
     "build": "strapi build",
     "console": "strapi console",
