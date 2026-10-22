@@ -11,6 +11,8 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Database 
       user: env('DATABASE_USERNAME', ''),
       password: env('DATABASE_PASSWORD', ''),
       charset: 'utf8mb4',
+      // TLS for managed DBs (TiDB Cloud requires it); verifies the server cert against Node's CA store.
+      ssl: env.bool('DATABASE_SSL', false) ? { rejectUnauthorized: true } : undefined,
     },
     pool: { min: env.int('DATABASE_POOL_MIN', 2), max: env.int('DATABASE_POOL_MAX', 10) },
   },
