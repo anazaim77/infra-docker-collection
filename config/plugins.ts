@@ -30,6 +30,8 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Plugin =>
   const bucket = val(env('UPLOAD_S3_BUCKET'));
   const accessKeyId = val(env('UPLOAD_S3_ACCESS_KEY_ID'));
   const secretAccessKey = val(env('UPLOAD_S3_SECRET_ACCESS_KEY'));
+  const smtpHost = val(env('SMTP_HOST'));
+  const smtpUser = val(env('SMTP_USERNAME'));
   const s3 =
     bucket && accessKeyId && secretAccessKey ? { bucket, accessKeyId, secretAccessKey } : undefined;
   return {
@@ -38,6 +40,26 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Plugin =>
         jwtManagement: 'refresh',
         sessions: {
           httpOnly: true,
+        },
+      },
+    },
+    // SMTP via nodemailer. With SMTP_HOST empty nothing is sent (jsonTransport discards the mail) instead of
+    // the sendmail default, which warns at startup and cannot work in containers.
+    email: {
+      config: {
+        provider: 'nodemailer',
+        providerOptions: smtpHost
+          ? {
+              host: smtpHost,
+              port: env.int('SMTP_PORT', 587),
+              secure: env.bool('SMTP_SECURE', false),
+              auth: smtpUser ? { user: smtpUser, pass: env('SMTP_PASSWORD') } : undefined,
+            }
+          : { jsonTransport: true },
+        settings: {
+          defaultFrom: val(env('SMTP_FROM')) ?? 'no-reply@localhost',
+          defaultReplyTo:
+            val(env('SMTP_REPLY_TO')) ?? val(env('SMTP_FROM')) ?? 'no-reply@localhost',
         },
       },
     },
