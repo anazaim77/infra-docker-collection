@@ -50,10 +50,23 @@ const HIDDEN_FIELDS: Record<string, string[]> = {
   'api::bookstore.bookstore': ['legacyDrTariqId'],
 };
 
+// Same for component fields (components have their own content-manager configuration).
+const HIDDEN_COMPONENT_FIELDS: Record<string, string[]> = {
+  'shared.section': ['legacyId'], // = custome_pages.id; backend maps section.legacyId ?? section.id
+};
+
 async function hideLegacyFields(strapi: Core.Strapi) {
-  const svc = strapi.plugin('content-manager').service('content-types');
-  for (const [uid, fields] of Object.entries(HIDDEN_FIELDS)) {
-    const ct = strapi.contentType(uid as any);
+  const cm = strapi.plugin('content-manager');
+  const groups: [any, Record<string, string[]>][] = [
+    [cm.service('content-types'), HIDDEN_FIELDS],
+    [cm.service('components'), HIDDEN_COMPONENT_FIELDS],
+  ];
+  for (const [svc, map] of groups) await hideIn(strapi, svc, map);
+}
+
+async function hideIn(strapi: Core.Strapi, svc: any, map: Record<string, string[]>) {
+  for (const [uid, fields] of Object.entries(map)) {
+    const ct = uid.includes('::') ? strapi.contentType(uid as any) : strapi.components[uid as any];
     const conf = await svc.findConfiguration(ct);
     if (!fields.some((f) => conf.metadatas[f]?.edit?.visible !== false)) continue;
     for (const f of fields) conf.metadatas[f].edit.visible = false;
