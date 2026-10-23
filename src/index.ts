@@ -29,11 +29,33 @@ async function ensureSites(strapi: Core.Strapi) {
   }
 }
 
+// Legacy ids and publicId stay in the REST response but are hidden in the edit view. The layout lives in the DB
+// (content-manager configuration), so set visible:false here. Idempotent: only writes when a field is still visible.
+const HIDDEN_FIELDS: Record<string, string[]> = {
+  'api::blog-post.blog-post': ['publicId', 'legacyDrTariqId', 'legacyMotmainaId'],
+  'api::news-item.news-item': ['publicId', 'legacyDrTariqId', 'legacyMotmainaId'],
+  'api::blog-category.blog-category': ['legacyDrTariqId', 'legacyMotmainaId'],
+  'api::news-category.news-category': ['legacyDrTariqId', 'legacyMotmainaId'],
+};
+
+async function hideLegacyFields(strapi: Core.Strapi) {
+  const svc = strapi.plugin('content-manager').service('content-types');
+  for (const [uid, fields] of Object.entries(HIDDEN_FIELDS)) {
+    const ct = strapi.contentType(uid as any);
+    const conf = await svc.findConfiguration(ct);
+    if (!fields.some((f) => conf.metadatas[f]?.edit?.visible !== false)) continue;
+    for (const f of fields) conf.metadatas[f].edit.visible = false;
+    const { settings, metadatas, layouts } = conf;
+    await svc.updateConfiguration(ct, { settings, metadatas, layouts });
+  }
+}
+
 export default {
   register() {},
 
   async bootstrap({ strapi }: { strapi: Core.Strapi }) {
     await ensureLocales(strapi);
     await ensureSites(strapi);
+    await hideLegacyFields(strapi);
   },
 };
