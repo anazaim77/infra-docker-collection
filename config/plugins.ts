@@ -35,14 +35,6 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Plugin =>
   const s3 =
     bucket && accessKeyId && secretAccessKey ? { bucket, accessKeyId, secretAccessKey } : undefined;
   return {
-    'users-permissions': {
-      config: {
-        jwtManagement: 'refresh',
-        sessions: {
-          httpOnly: true,
-        },
-      },
-    },
     // SMTP via nodemailer. With SMTP_HOST empty nothing is sent (jsonTransport discards the mail) instead of
     // the sendmail default, which warns at startup and cannot work in containers.
     email: {
