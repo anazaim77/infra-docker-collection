@@ -1,4 +1,5 @@
 import type { Core } from '@strapi/strapi';
+import { registerAutoFields } from './utils/auto-fields';
 
 const LOCALES = [
   { code: 'ar', name: 'Arabic (ar)' },
@@ -76,7 +77,9 @@ async function hideIn(strapi: Core.Strapi, svc: any, map: Record<string, string[
 }
 
 export default {
-  register() {},
+  register({ strapi }: { strapi: Core.Strapi }) {
+    registerAutoFields(strapi);
+  },
 
   async bootstrap({ strapi }: { strapi: Core.Strapi }) {
     await ensureLocales(strapi);
