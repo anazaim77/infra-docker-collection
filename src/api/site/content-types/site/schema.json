@@ -1,0 +1,22 @@
+{
+  "kind": "collectionType",
+  "collectionName": "sites",
+  "info": { "singularName": "site", "pluralName": "sites", "displayName": "Site", "description": "One entry per consumer website: settings and contacts" },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": { "i18n": { "localized": true } },
+  "attributes": {
+    "code": { "type": "enumeration", "enum": ["dr_tariq", "motmaina"], "required": true, "unique": true, "pluginOptions": { "i18n": { "localized": false } } },
+    "name": { "type": "string", "required": true, "pluginOptions": { "i18n": { "localized": false } } },
+    "siteTitle": { "type": "string", "pluginOptions": { "i18n": { "localized": true } } },
+    "seo": { "type": "component", "component": "shared.seo", "repeatable": false, "pluginOptions": { "i18n": { "localized": true } } },
+    "email": { "type": "email", "pluginOptions": { "i18n": { "localized": false } } },
+    "phone": { "type": "string", "pluginOptions": { "i18n": { "localized": false } } },
+    "address": { "type": "text", "pluginOptions": { "i18n": { "localized": true } } },
+    "socialLinks": { "type": "component", "component": "shared.social-link", "repeatable": true, "pluginOptions": { "i18n": { "localized": false } } },
+    "mapEmbed": { "type": "text", "pluginOptions": { "i18n": { "localized": false } } },
+    "latitude": { "type": "string", "pluginOptions": { "i18n": { "localized": false } } },
+    "longitude": { "type": "string", "pluginOptions": { "i18n": { "localized": false } } },
+    "iosUrl": { "type": "string", "pluginOptions": { "i18n": { "localized": false } } },
+    "androidUrl": { "type": "string", "pluginOptions": { "i18n": { "localized": false } } }
+  }
+}

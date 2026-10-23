@@ -1,0 +1,9 @@
+{
+  "collectionName": "components_shared_sections",
+  "info": { "displayName": "Section", "icon": "layer-group", "description": "Child section of a page" },
+  "options": {},
+  "attributes": {
+    "title": { "type": "string", "required": true },
+    "content": { "type": "richtext" }
+  }
+}
