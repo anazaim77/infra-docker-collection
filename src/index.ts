@@ -36,6 +36,12 @@ const HIDDEN_FIELDS: Record<string, string[]> = {
   'api::news-item.news-item': ['publicId', 'legacyDrTariqId', 'legacyMotmainaId'],
   'api::blog-category.blog-category': ['legacyDrTariqId', 'legacyMotmainaId'],
   'api::news-category.news-category': ['legacyDrTariqId', 'legacyMotmainaId'],
+  'api::library-program.library-program': ['publicId', 'legacyDrTariqId', 'legacyMotmainaId'],
+  'api::library-category.library-category': ['legacyDrTariqId', 'legacyMotmainaId'],
+  // dr_tariq-only legacy tables: no motmaina id
+  'api::library-episode.library-episode': ['legacyDrTariqId'],
+  'api::book.book': ['legacyDrTariqId'],
+  'api::bookstore.bookstore': ['legacyDrTariqId'],
 };
 
 async function hideLegacyFields(strapi: Core.Strapi) {
