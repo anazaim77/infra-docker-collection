@@ -70,7 +70,7 @@ Stop the Docker stack first (or change `STRAPI_HOST_PORT`), both use port 1337.
 | `UPLOAD_CDN_URL` | Public CDN base URL stored in file URLs. Its host is also allowed in the admin CSP `img-src`/`media-src` |
 | `UPLOAD_ROOT_PATH` | Key prefix inside the bucket (default `cms`) |
 | `UPLOAD_S3_FORCE_PATH_STYLE` | `true` for path-style endpoints such as MinIO (default `false`, OSS uses virtual-hosted style) |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE` | SMTP server for admin emails (invite, forgot password). `SMTP_HOST` empty = nothing is sent. Port default 587; `SMTP_SECURE=true` for implicit TLS (port 465) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE` | SMTP server for admin password-reset mail only (Strapi 5 CE sends no admin invite mail: copy the registration link from the admin UI). `SMTP_HOST` empty = nothing is sent. Port default 587; `SMTP_SECURE=true` for implicit TLS (port 465) |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | SMTP login (leave both empty for an open relay). New credentials only, never the legacy dr_tariq `SMTP_*` values |
 | `SMTP_FROM`, `SMTP_REPLY_TO` | Sender / reply-to address (reply-to defaults to from) |
 | `PUBLIC_URL` | Public base URL of the CMS (links in emails, e.g. `https://cms.example.com`). Empty = derived from host/port |
