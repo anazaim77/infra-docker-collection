@@ -38,6 +38,12 @@ const HIDDEN_FIELDS: Record<string, string[]> = {
   'api::news-category.news-category': ['legacyDrTariqId', 'legacyMotmainaId'],
   'api::library-program.library-program': ['publicId', 'legacyDrTariqId', 'legacyMotmainaId'],
   'api::library-category.library-category': ['legacyDrTariqId', 'legacyMotmainaId'],
+  'api::page.page': ['publicId', 'legacyDrTariqId', 'legacyMotmainaId'],
+  'api::banner.banner': ['legacyDrTariqId', 'legacyMotmainaId'],
+  'api::album.album': ['legacyDrTariqId', 'legacyMotmainaId'],
+  'api::achievement.achievement': ['legacyDrTariqId', 'legacyMotmainaId'],
+  'api::about.about': ['legacyDrTariqId', 'legacyMotmainaId'],
+  'api::ui-string.ui-string': ['legacyDrTariqId', 'legacyMotmainaId'],
   // dr_tariq-only legacy tables: no motmaina id
   'api::library-episode.library-episode': ['legacyDrTariqId'],
   'api::book.book': ['legacyDrTariqId'],
