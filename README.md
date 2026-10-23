@@ -73,11 +73,16 @@ Stop the Docker stack first (or change `STRAPI_HOST_PORT`), both use port 1337.
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE` | SMTP server for admin emails (invite, forgot password). `SMTP_HOST` empty = nothing is sent. Port default 587; `SMTP_SECURE=true` for implicit TLS (port 465) |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | SMTP login (leave both empty for an open relay). New credentials only, never the legacy dr_tariq `SMTP_*` values |
 | `SMTP_FROM`, `SMTP_REPLY_TO` | Sender / reply-to address (reply-to defaults to from) |
+| `PUBLIC_URL` | Public base URL of the CMS (links in emails, e.g. `https://cms.example.com`). Empty = derived from host/port |
+| `ADMIN_URL` | Admin panel URL or path (own subdomain, e.g. `https://cms.example.com/admin`). Empty = `/admin` |
 | `STRAPI_HOST_PORT`, `MYSQL_HOST_PORT`, `LOCAL_DB_PASSWORD` | Optional, compose only |
 
 Generate each secret with `openssl rand -base64 16`. Use different values per environment and never change `API_TOKEN_SALT` after go-live.
 Never commit `.env`.
 
-## Deploy
+## Admin sessions and rate limit
+
+`config/admin.ts` (doc section 06): 30-min access token, 1-h idle timeout, 7-day maximum session. Login and forgot-password use Strapi's built-in rate limit (5 requests per 5 min per email + IP, then HTTP 429). The counter is in memory, so it resets on restart.
+
 
 Image tag convention (cms M1.3), mirroring backend: `ghcr.io/<owner>/cms:<env>-<sha>` and `:<env>-latest`, linux/amd64.
