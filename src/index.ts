@@ -1,5 +1,6 @@
 import type { Core } from '@strapi/strapi';
 import { registerAutoFields } from './utils/auto-fields';
+import { closePublicRole, dropDefaultTokens, ensureRoles } from './utils/roles';
 
 const LOCALES = [
   { code: 'ar', name: 'Arabic (ar)' },
@@ -85,5 +86,8 @@ export default {
     await ensureLocales(strapi);
     await ensureSites(strapi);
     await hideLegacyFields(strapi);
+    await ensureRoles(strapi);
+    await closePublicRole(strapi);
+    await dropDefaultTokens(strapi);
   },
 };

@@ -17,7 +17,7 @@ Open **http://localhost:1337/admin**. On first start Strapi asks you to register
 | What | URL / address |
 |---|---|
 | Admin panel | http://localhost:1337/admin |
-| REST API | http://localhost:1337/api/... (needs an API token; nothing is public) |
+| REST API | http://localhost:1337/api/... (needs the read-only API token; anonymous calls get 401) |
 | Health check | http://localhost:1337/_health (204 = up) |
 | MySQL (from host) | `127.0.0.1:3308`, user `cms` / `root`, password `cms-local`, database `cms` |
 
@@ -84,6 +84,38 @@ Never commit `.env`.
 
 `config/admin.ts` (doc section 06): 30-min access token, 1-h idle timeout, 7-day maximum session. Login and forgot-password use Strapi's built-in rate limit (5 requests per 5 min per email + IP, then HTTP 429). The counter is in memory, so it resets on restart.
 
+## Roles and permissions
+
+Admin role permissions and the Users & Permissions roles live in the DB, so `src/utils/roles.ts` reconciles them on **every boot** (called from `bootstrap` in `src/index.ts`). It covers every `api::*` content type that exists at boot, including new ones and new fields (Strapi seeds Editor/Author only once, on the very first boot).
+
+| Role | Can | Cannot |
+|---|---|---|
+| Super Admin | Everything (Strapi built-in) | - |
+| Editor | Create, edit, delete, publish/unpublish all content in all locales, including Site, About and UI string; media upload | API tokens, Content-Type Builder, users, roles |
+| Author | Create and edit **own** entries (`Is creator` condition) of all content types; read all entries (needed for relation pickers); media upload (edit only own assets) | Publish/unpublish, delete, writing Site / About / UI string (read only), API tokens, Content-Type Builder, users, roles |
+| Public (Users & Permissions) | Nothing: no permission rows, REST returns 401 | - |
+
+The Publish button is shown greyed out for an Author on an existing entry (Strapi behaviour); the API answers 403.
+
+How the reconcile treats hand-made changes (the design):
+- Every (action, content type) pair of the baseline is **reset to the baseline** on boot: a permission an admin removed from Editor comes back, a publish/delete/config write added to Author is removed, field lists and locale lists are refreshed. Change the baseline in `src/utils/roles.ts`, not in the admin.
+- Permissions outside the baseline (e.g. `admin::webhooks.read` added to a role) are **kept**, except API tokens, users, roles and Content-Type Builder, which Editor and Author never keep.
+- The Public role loses every permission on boot. Never grant it anything: the backend uses the API token.
+- Locales are written as the list of locales at boot; after adding a locale in Settings, restart the CMS.
+- Strapi creates a "Read Only" and a "Full Access" API token on the very first boot of an empty DB; bootstrap revokes those two while still untouched (name + default description), so no full-access token exists by default.
+- The Authenticated role (end users) is not touched; nobody can register through the API while Public has no permissions.
+
+## Backend API token
+
+One **read-only** token, created by hand in the admin (nothing is auto-created, so no token value ever touches the repo, `.env` or logs):
+
+1. Log in as Super Admin: Settings -> API Tokens -> Create new API Token.
+2. Name `backend-read`, token duration **Unlimited**, token type **Read-only**, Save.
+3. Copy the token (shown again later because `ENCRYPTION_KEY` is set) into the backend's secret store / env as the Strapi token. Never commit it.
+
+Read-only = `find` and `findOne` on every content type (and `GET /api/upload/files`); `POST`/`PUT`/`DELETE` return 403. A plain `GET` returns **published** entries only (Strapi default); the token can also read drafts with `?status=draft`, so the backend must not send `status=draft`.
+
+Rotate: open the token in Settings -> API Tokens -> Regenerate, put the new value in the backend's secret store, redeploy the backend. The old value stops working at once. Changing `API_TOKEN_SALT` invalidates every token (never change it after go-live).
 
 Image tag convention (cms M1.3), mirroring backend: `ghcr.io/<owner>/cms:<env>-<sha>` and `:<env>-latest`, linux/amd64.
 
