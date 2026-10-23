@@ -4,6 +4,11 @@
   "options": {},
   "attributes": {
     "title": { "type": "string", "required": true },
-    "content": { "type": "richtext" }
+    "content": {
+      "type": "customField",
+      "customField": "plugin::ckeditor5.CKEditor",
+      "options": { "preset": "motmaina" },
+      "pluginOptions": { "i18n": { "localized": true } }
+    }
   }
 }

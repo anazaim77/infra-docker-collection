@@ -86,3 +86,18 @@ Never commit `.env`.
 
 
 Image tag convention (cms M1.3), mirroring backend: `ghcr.io/<owner>/cms:<env>-<sha>` and `:<env>-latest`, linux/amd64.
+
+## Rich text (CKEditor 5)
+
+HTML rich text uses the `@_sh/strapi-plugin-ckeditor` custom field (`plugin::ckeditor5.CKEditor`). Use preset `motmaina` (defined in `src/admin/app.tsx`, mirrors the legacy `/acp` toolbar plus horizontal line and Media Library):
+
+```json
+"content": {
+  "type": "customField",
+  "customField": "plugin::ckeditor5.CKEditor",
+  "options": { "preset": "motmaina" },
+  "pluginOptions": { "i18n": { "localized": true } }
+}
+```
+
+`pluginOptions.i18n.localized: true` is what makes the editor RTL for `ar` entries (the plugin reads it from the field, also inside components). Legacy HTML round-trips unchanged except the YouTube wrapper `padding-bottom` is normalised to `56.25%`.

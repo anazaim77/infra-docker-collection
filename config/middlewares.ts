@@ -24,7 +24,8 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Middlewar
           useDefaults: true,
           directives: {
             'connect-src': ["'self'", 'https:'],
-            'img-src': ["'self'", 'data:', 'blob:', 'market-assets.strapi.io', ...mediaHosts],
+            // https: = editor preview of external images in pasted legacy HTML (e.g. Google Docs hosts); img only
+            'img-src': ["'self'", 'data:', 'blob:', 'https:', 'market-assets.strapi.io', ...mediaHosts],
             'media-src': ["'self'", 'data:', 'blob:', 'market-assets.strapi.io', ...mediaHosts],
             // CKEditor media preview (YouTube / Vimeo embeds)
             'frame-src': [

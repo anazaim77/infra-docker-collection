@@ -1,5 +1,88 @@
 import type { StrapiApp } from '@strapi/strapi/admin';
+import { Fullscreen, Plugin, TableCellProperties, TableProperties } from 'ckeditor5';
+import {
+  type PluginConfig,
+  defaultHtmlPreset,
+  setPluginConfig,
+} from '@_sh/strapi-plugin-ckeditor';
 import Logo from './extensions/motmaina-logo.png';
+
+// Rich text preset "motmaina": legacy /acp CKEditor 5 toolbar (acp_includes/ckeditor.php) plus horizontal line and
+// Strapi Media Library. The plugin's default HTML preset already bundles every plugin legacy markup needs
+// (GeneralHtmlSupport for inline styles/classes/iframes, Table + column resize, Image resize/style/caption,
+// Font*, Alignment, lists with properties, MediaEmbed, SourceEditing, StrapiMediaLib + StrapiUploadAdapter,
+// licenseKey GPL), so only toolbar, media providers and Fullscreen are overridden here.
+// RTL: the plugin sets the content language from the entry locale for localized fields, so `ar` entries are RTL.
+// ponytail: GeneralHtmlSupport allows all attributes/styles (the plugin's default, keeps script/on*/javascript: disallowed); tighten if untrusted editors are ever added.
+const ytEmbed = (match: RegExpMatchArray) =>
+  '<div style="position:relative;padding-bottom:56.25%;height:0;">' +
+  `<iframe src="https://www.youtube.com/embed/${match[1]}" ` +
+  'style="position:absolute;top:0;left:0;width:100%;height:100%;" ' +
+  'frameborder="0" allow="autoplay; encrypted-media" allowfullscreen></iframe></div>';
+
+// CKEditor 5 emits a random data-list-item-id on every <li>; legacy markup has none, so drop it from the stored HTML.
+class NoListItemIds extends Plugin {
+  init() {
+    const data = this.editor.data;
+    const get = data.get.bind(data);
+    data.get = (options = {}) => get({ skipListItemIds: true, ...options });
+  }
+}
+
+const CKEConfig = (): PluginConfig => ({
+  presets: [
+    {
+      ...defaultHtmlPreset,
+      name: 'motmaina',
+      description: 'Motmaina: legacy /acp CKEditor 5 toolbar',
+      editorConfig: {
+        ...defaultHtmlPreset.editorConfig,
+        // TableProperties/TableCellProperties dropped: they rewrite or drop cell border-style/width on legacy tables
+        // (legacy toolbar has no table-properties UI); GeneralHtmlSupport keeps those styles verbatim instead.
+        plugins: [
+          ...(defaultHtmlPreset.editorConfig.plugins ?? []).filter(
+            (p) => p !== TableProperties && p !== TableCellProperties
+          ),
+          Fullscreen,
+          NoListItemIds,
+        ],
+        toolbar: {
+          items: [
+            'heading', '|',
+            'bold', 'italic', 'strikethrough', 'underline', '|',
+            'bulletedList', 'numberedList', 'todoList', '|',
+            'outdent', 'indent', '|',
+            'undo', 'redo',
+            'fontSize', 'fontColor', 'fontBackgroundColor', '|',
+            'alignment', '|',
+            'link', 'uploadImage', 'strapiMediaLib', 'blockQuote', 'insertTable', 'horizontalLine', '|',
+            'mediaEmbed', 'sourceEditing', 'fullscreen',
+          ],
+          shouldNotGroupWhenFull: true,
+        },
+        balloonToolbar: undefined, // legacy has no balloon toolbar
+        table: { contentToolbar: ['tableColumn', 'tableRow', 'mergeTableCells'] }, // legacy default
+        // fidelity: do not add target/rel to links or marker classes/styles to list items
+        link: { ...defaultHtmlPreset.editorConfig.link, addTargetToExternalLinks: false },
+        list: { ...defaultHtmlPreset.editorConfig.list, enableListItemMarkerFormatting: false },
+        mediaEmbed: {
+          previewsInData: true,
+          providers: [
+            {
+              name: 'youtube',
+              url: [
+                /^https:\/\/youtu\.be\/([\w-]+)/,
+                /^https:\/\/www\.youtube\.com\/watch\?v=([\w-]+)/,
+                /^https:\/\/www\.youtube\.com\/embed\/([\w-]+)/,
+              ],
+              html: ytEmbed,
+            },
+          ],
+        },
+      },
+    },
+  ],
+});
 
 // Admin branding: replace user-facing "Strapi" with "Motmaina CMS".
 // ponytail: browser tab suffix "| Strapi" is hard-coded in @strapi/admin (PageHelpers), not configurable; patch-package if it matters.
@@ -19,5 +102,12 @@ export default {
       },
     },
   },
-  bootstrap(_app: StrapiApp) {},
+  register() {
+    setPluginConfig(CKEConfig());
+  },
+  bootstrap(_app: StrapiApp) {
+    // The admin ships <meta name="referrer" content="same-origin">, so YouTube/Vimeo previews in the editor get no
+    // Referer and refuse to play (YouTube error 153). Send the bare origin to cross-origin embeds instead (no paths leak).
+    document.querySelector('meta[name="referrer"]')?.setAttribute('content', 'strict-origin-when-cross-origin');
+  },
 };
