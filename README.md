@@ -36,7 +36,7 @@ Notes:
 - Ports: change with `STRAPI_HOST_PORT` (default 1337) and `MYSQL_HOST_PORT` (default 3308) in `.env`. MySQL is bound to localhost only.
 - Local DB password defaults to `cms-local` (dev only); override with `LOCAL_DB_PASSWORD`.
 - `docker/mysql-init/*.sql` runs only when the MySQL volume is first created: it adds empty `legacy_drt` and `legacy_mtm` schemas for the content import (cms M4.1).
-- Uploads are stored in the `uploads` volume until the OSS provider is configured (cms M2.2).
+- Uploads are stored in the `uploads` volume until the `UPLOAD_S3_*` keys are filled (cms M2.2); objects are public-read under `<bucket>/cms/`.
 
 ## Run without Docker (external DB, e.g. TiDB Cloud)
 
@@ -65,6 +65,11 @@ Stop the Docker stack first (or change `STRAPI_HOST_PORT`), both use port 1337.
 | `HOST`, `PORT` | Server bind (`0.0.0.0`, `1337`) |
 | `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_NAME`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `DATABASE_SSL` | DB for `npm run develop` / deployed envs (ignored by compose) |
 | `DATABASE_POOL_MIN`, `DATABASE_POOL_MAX` | Optional pool size (default 2 / 10) |
+| `UPLOAD_S3_BUCKET`, `UPLOAD_S3_ACCESS_KEY_ID`, `UPLOAD_S3_SECRET_ACCESS_KEY` | S3-compatible bucket (Alibaba OSS) and its access key. All three set = uploads go to the bucket; any empty = local `public/uploads` |
+| `UPLOAD_S3_ENDPOINT`, `UPLOAD_S3_REGION` | OSS endpoint URL (e.g. `https://oss-me-central-1.aliyuncs.com`) and region id (default `us-east-1`) |
+| `UPLOAD_CDN_URL` | Public CDN base URL stored in file URLs. Its host is also allowed in the admin CSP `img-src`/`media-src` |
+| `UPLOAD_ROOT_PATH` | Key prefix inside the bucket (default `cms`) |
+| `UPLOAD_S3_FORCE_PATH_STYLE` | `true` for path-style endpoints such as MinIO (default `false`, OSS uses virtual-hosted style) |
 | `STRAPI_HOST_PORT`, `MYSQL_HOST_PORT`, `LOCAL_DB_PASSWORD` | Optional, compose only |
 
 Generate each secret with `openssl rand -base64 16`. Use different values per environment and never change `API_TOKEN_SALT` after go-live.
