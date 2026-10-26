@@ -1,10 +1,10 @@
 {
   "kind": "collectionType",
-  "collectionName": "bookstores",
+  "collectionName": "publishers",
   "info": {
-    "singularName": "bookstore",
-    "pluralName": "bookstores",
-    "displayName": "Bookstore"
+    "singularName": "publisher",
+    "pluralName": "publishers",
+    "displayName": "Publisher"
   },
   "options": {
     "draftAndPublish": true
@@ -57,7 +57,7 @@
       "type": "relation",
       "relation": "manyToMany",
       "target": "api::book.book",
-      "mappedBy": "bookstores"
+      "mappedBy": "publishers"
     },
     "sites": {
       "type": "relation",

@@ -1,10 +1,10 @@
 {
   "kind": "collectionType",
-  "collectionName": "blog_posts",
+  "collectionName": "blogs",
   "info": {
-    "singularName": "blog-post",
-    "pluralName": "blog-posts",
-    "displayName": "Blog post"
+    "singularName": "blog",
+    "pluralName": "blogs",
+    "displayName": "Blog"
   },
   "options": {
     "draftAndPublish": true

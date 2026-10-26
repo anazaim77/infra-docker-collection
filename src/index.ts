@@ -34,7 +34,7 @@ async function ensureSites(strapi: Core.Strapi) {
 // Legacy ids and public_id stay in the REST response but are hidden in the edit view. The layout lives in the DB
 // (content-manager configuration), so set visible:false here. Idempotent: only writes when a field is still visible.
 const HIDDEN_FIELDS: Record<string, string[]> = {
-  'api::blog-post.blog-post': ['public_id', 'legacy_dr_tariq_id', 'legacy_motmaina_id'],
+  'api::blog.blog': ['public_id', 'legacy_dr_tariq_id', 'legacy_motmaina_id'],
   'api::news-item.news-item': ['public_id', 'legacy_dr_tariq_id', 'legacy_motmaina_id'],
   'api::blog-category.blog-category': ['legacy_dr_tariq_id', 'legacy_motmaina_id'],
   'api::news-category.news-category': ['legacy_dr_tariq_id', 'legacy_motmaina_id'],
@@ -49,7 +49,7 @@ const HIDDEN_FIELDS: Record<string, string[]> = {
   // dr_tariq-only legacy tables: no motmaina id
   'api::library-episode.library-episode': ['legacy_dr_tariq_id'],
   'api::book.book': ['legacy_dr_tariq_id'],
-  'api::bookstore.bookstore': ['legacy_dr_tariq_id'],
+  'api::publisher.publisher': ['legacy_dr_tariq_id'],
 };
 
 // Same for component fields (components have their own content-manager configuration).

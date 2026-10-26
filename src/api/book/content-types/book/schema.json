@@ -74,10 +74,10 @@
         }
       }
     },
-    "bookstores": {
+    "publishers": {
       "type": "relation",
       "relation": "manyToMany",
-      "target": "api::bookstore.bookstore",
+      "target": "api::publisher.publisher",
       "inversedBy": "books",
       "pluginOptions": {
         "i18n": {

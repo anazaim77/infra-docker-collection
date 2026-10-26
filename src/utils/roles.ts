@@ -1,4 +1,4 @@
-import type { Core } from '@strapi/strapi';
+import type { Core, UID } from '@strapi/strapi';
 
 // Admin roles + Public role + default API tokens, reconciled on every boot (cms M3.7, doc section 06).
 // Role permissions live in the DB; Strapi only seeds Editor/Author once (first boot, with whatever fields and
@@ -52,8 +52,11 @@ async function reconcile(strapi: Core.Strapi, code: string, desired: Perm[], man
   const roles = strapi.service('admin::role');
   const role = await roles.findOne({ code }, ['permissions']);
   if (!role) return strapi.log.warn(`roles: admin role ${code} not found, skipped`);
+  const actions = strapi.service('admin::permission').actionProvider;
+  // Stale rows (content type deleted/renamed, plugin removed) fail assignPermissions validation: drop them.
+  const exists = (p: Perm) => !!actions.get(p.action) && (!p.subject || !!strapi.contentTypes[p.subject as UID.ContentType]);
   const kept: Perm[] = role.permissions
-    .filter((p: Perm) => !managed.has(key(p)) && !FORBIDDEN.some((f) => p.action.startsWith(f)))
+    .filter((p: Perm) => exists(p) && !managed.has(key(p)) && !FORBIDDEN.some((f) => p.action.startsWith(f)))
     .map(({ action, subject, properties, conditions }: Perm) => ({ action, subject, properties, conditions }));
   await roles.assignPermissions(role.id, [...kept, ...desired]);
 }

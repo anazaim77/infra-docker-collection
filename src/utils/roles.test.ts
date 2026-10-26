@@ -7,13 +7,13 @@ const CM = 'plugin::content-manager.explorer.';
 const p = (op: string, subject: string) => ({ action: CM + op, subject, conditions: [] as string[] });
 
 test('authorFrom', () => {
-  const editor = ['read', 'create', 'update', 'delete', 'publish'].flatMap((op) => [p(op, 'api::blog-post.blog-post'), p(op, 'api::site.site')]);
+  const editor = ['read', 'create', 'update', 'delete', 'publish'].flatMap((op) => [p(op, 'api::blog.blog'), p(op, 'api::site.site')]);
   const a = authorFrom([...editor, { action: 'plugin::upload.read' }, { action: 'plugin::upload.assets.create' }]);
   const has = (op: string, s: string) => a.find((x) => x.action === CM + op && x.subject === s);
-  assert.equal(has('publish', 'api::blog-post.blog-post'), undefined);
-  assert.equal(has('delete', 'api::blog-post.blog-post'), undefined);
-  assert.deepEqual(has('update', 'api::blog-post.blog-post')?.conditions, ['admin::is-creator']);
-  assert.deepEqual(has('read', 'api::blog-post.blog-post')?.conditions, []);
+  assert.equal(has('publish', 'api::blog.blog'), undefined);
+  assert.equal(has('delete', 'api::blog.blog'), undefined);
+  assert.deepEqual(has('update', 'api::blog.blog')?.conditions, ['admin::is-creator']);
+  assert.deepEqual(has('read', 'api::blog.blog')?.conditions, []);
   assert.ok(has('read', 'api::site.site'));
   assert.equal(has('create', 'api::site.site'), undefined);
   assert.equal(has('update', 'api::site.site'), undefined);
