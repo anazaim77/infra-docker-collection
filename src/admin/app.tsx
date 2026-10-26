@@ -89,6 +89,8 @@ const CKEConfig = (): PluginConfig => ({
 export default {
   config: {
     locales: ['ar'],
+    tutorials: false,
+    notifications: { releases: false },
     // Colors from the Motmaina tech-plan doc theme (accent #d7263d, warm red-tinted neutrals). Danger/success/warning
     // keep Strapi defaults so status colors stay distinct. Dark mode: only the primary scale is re-tinted.
     theme: {
