@@ -24,7 +24,7 @@
         }
       }
     },
-    "sortOrder": {
+    "sort_order": {
       "type": "integer",
       "default": 0,
       "pluginOptions": {
@@ -49,7 +49,7 @@
         }
       }
     },
-    "legacyDrTariqId": {
+    "legacy_dr_tariq_id": {
       "type": "integer",
       "pluginOptions": {
         "i18n": {
@@ -57,7 +57,7 @@
         }
       }
     },
-    "legacyMotmainaId": {
+    "legacy_motmaina_id": {
       "type": "integer",
       "pluginOptions": {
         "i18n": {

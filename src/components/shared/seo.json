@@ -3,8 +3,8 @@
   "info": { "displayName": "SEO", "icon": "search" },
   "options": {},
   "attributes": {
-    "metaTitle": { "type": "string" },
-    "metaDescription": { "type": "text" },
+    "meta_title": { "type": "string" },
+    "meta_description": { "type": "text" },
     "keywords": { "type": "string" }
   }
 }

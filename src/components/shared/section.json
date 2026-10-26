@@ -4,7 +4,7 @@
   "options": {},
   "attributes": {
     "title": { "type": "string", "required": true },
-    "legacyId": { "type": "integer" },
+    "legacy_id": { "type": "integer" },
     "content": {
       "type": "customField",
       "customField": "plugin::ckeditor5.CKEditor",

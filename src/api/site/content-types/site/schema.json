@@ -7,16 +7,16 @@
   "attributes": {
     "code": { "type": "enumeration", "enum": ["dr_tariq", "motmaina"], "required": true, "unique": true, "pluginOptions": { "i18n": { "localized": false } } },
     "name": { "type": "string", "required": true, "pluginOptions": { "i18n": { "localized": false } } },
-    "siteTitle": { "type": "string", "pluginOptions": { "i18n": { "localized": true } } },
+    "site_title": { "type": "string", "pluginOptions": { "i18n": { "localized": true } } },
     "seo": { "type": "component", "component": "shared.seo", "repeatable": false, "pluginOptions": { "i18n": { "localized": true } } },
     "email": { "type": "email", "pluginOptions": { "i18n": { "localized": false } } },
     "phone": { "type": "string", "pluginOptions": { "i18n": { "localized": false } } },
     "address": { "type": "text", "pluginOptions": { "i18n": { "localized": true } } },
-    "socialLinks": { "type": "component", "component": "shared.social-link", "repeatable": true, "pluginOptions": { "i18n": { "localized": false } } },
-    "mapEmbed": { "type": "text", "pluginOptions": { "i18n": { "localized": false } } },
+    "social_links": { "type": "component", "component": "shared.social-link", "repeatable": true, "pluginOptions": { "i18n": { "localized": false } } },
+    "map_embed": { "type": "text", "pluginOptions": { "i18n": { "localized": false } } },
     "latitude": { "type": "string", "pluginOptions": { "i18n": { "localized": false } } },
     "longitude": { "type": "string", "pluginOptions": { "i18n": { "localized": false } } },
-    "iosUrl": { "type": "string", "pluginOptions": { "i18n": { "localized": false } } },
-    "androidUrl": { "type": "string", "pluginOptions": { "i18n": { "localized": false } } }
+    "ios_url": { "type": "string", "pluginOptions": { "i18n": { "localized": false } } },
+    "android_url": { "type": "string", "pluginOptions": { "i18n": { "localized": false } } }
   }
 }

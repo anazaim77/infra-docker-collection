@@ -1,4 +1,4 @@
-import type { Core } from '@strapi/strapi';
+import type { Core, UID } from '@strapi/strapi';
 import { registerAutoFields } from './utils/auto-fields';
 import { closePublicRole, dropDefaultTokens, ensureRoles } from './utils/roles';
 
@@ -31,30 +31,30 @@ async function ensureSites(strapi: Core.Strapi) {
   }
 }
 
-// Legacy ids and publicId stay in the REST response but are hidden in the edit view. The layout lives in the DB
+// Legacy ids and public_id stay in the REST response but are hidden in the edit view. The layout lives in the DB
 // (content-manager configuration), so set visible:false here. Idempotent: only writes when a field is still visible.
 const HIDDEN_FIELDS: Record<string, string[]> = {
-  'api::blog-post.blog-post': ['publicId', 'legacyDrTariqId', 'legacyMotmainaId'],
-  'api::news-item.news-item': ['publicId', 'legacyDrTariqId', 'legacyMotmainaId'],
-  'api::blog-category.blog-category': ['legacyDrTariqId', 'legacyMotmainaId'],
-  'api::news-category.news-category': ['legacyDrTariqId', 'legacyMotmainaId'],
-  'api::library-program.library-program': ['publicId', 'legacyDrTariqId', 'legacyMotmainaId'],
-  'api::library-category.library-category': ['legacyDrTariqId', 'legacyMotmainaId'],
-  'api::page.page': ['publicId', 'legacyDrTariqId', 'legacyMotmainaId'],
-  'api::banner.banner': ['legacyDrTariqId', 'legacyMotmainaId'],
-  'api::album.album': ['legacyDrTariqId', 'legacyMotmainaId'],
-  'api::achievement.achievement': ['legacyDrTariqId', 'legacyMotmainaId'],
-  'api::about.about': ['legacyDrTariqId', 'legacyMotmainaId'],
-  'api::ui-string.ui-string': ['legacyDrTariqId', 'legacyMotmainaId'],
+  'api::blog-post.blog-post': ['public_id', 'legacy_dr_tariq_id', 'legacy_motmaina_id'],
+  'api::news-item.news-item': ['public_id', 'legacy_dr_tariq_id', 'legacy_motmaina_id'],
+  'api::blog-category.blog-category': ['legacy_dr_tariq_id', 'legacy_motmaina_id'],
+  'api::news-category.news-category': ['legacy_dr_tariq_id', 'legacy_motmaina_id'],
+  'api::library-program.library-program': ['public_id', 'legacy_dr_tariq_id', 'legacy_motmaina_id'],
+  'api::library-category.library-category': ['legacy_dr_tariq_id', 'legacy_motmaina_id'],
+  'api::page.page': ['public_id', 'legacy_dr_tariq_id', 'legacy_motmaina_id'],
+  'api::banner.banner': ['legacy_dr_tariq_id', 'legacy_motmaina_id'],
+  'api::album.album': ['legacy_dr_tariq_id', 'legacy_motmaina_id'],
+  'api::achievement.achievement': ['legacy_dr_tariq_id', 'legacy_motmaina_id'],
+  'api::about.about': ['legacy_dr_tariq_id', 'legacy_motmaina_id'],
+  'api::ui-string.ui-string': ['legacy_dr_tariq_id', 'legacy_motmaina_id'],
   // dr_tariq-only legacy tables: no motmaina id
-  'api::library-episode.library-episode': ['legacyDrTariqId'],
-  'api::book.book': ['legacyDrTariqId'],
-  'api::bookstore.bookstore': ['legacyDrTariqId'],
+  'api::library-episode.library-episode': ['legacy_dr_tariq_id'],
+  'api::book.book': ['legacy_dr_tariq_id'],
+  'api::bookstore.bookstore': ['legacy_dr_tariq_id'],
 };
 
 // Same for component fields (components have their own content-manager configuration).
 const HIDDEN_COMPONENT_FIELDS: Record<string, string[]> = {
-  'shared.section': ['legacyId'], // = custome_pages.id; backend maps section.legacyId ?? section.id
+  'shared.section': ['legacy_id'], // = custome_pages.id; backend maps section.legacy_id ?? section.id
 };
 
 async function hideLegacyFields(strapi: Core.Strapi) {
@@ -68,7 +68,7 @@ async function hideLegacyFields(strapi: Core.Strapi) {
 
 async function hideIn(strapi: Core.Strapi, svc: any, map: Record<string, string[]>) {
   for (const [uid, fields] of Object.entries(map)) {
-    const ct = uid.includes('::') ? strapi.contentType(uid as any) : strapi.components[uid as any];
+    const ct = uid.includes('::') ? strapi.contentType(uid as any) : strapi.components[uid as UID.Component];
     const conf = await svc.findConfiguration(ct);
     if (!fields.some((f) => conf.metadatas[f]?.edit?.visible !== false)) continue;
     for (const f of fields) conf.metadatas[f].edit.visible = false;
