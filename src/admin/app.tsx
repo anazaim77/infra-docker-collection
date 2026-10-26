@@ -88,6 +88,45 @@ const CKEConfig = (): PluginConfig => ({
 // ponytail: browser tab suffix "| Strapi" is hard-coded in @strapi/admin (PageHelpers), not configurable; patch-package if it matters.
 export default {
   config: {
+    locales: ['ar'],
+    // Colors from the Motmaina tech-plan doc theme (accent #d7263d, warm red-tinted neutrals). Danger/success/warning
+    // keep Strapi defaults so status colors stay distinct. Dark mode: only the primary scale is re-tinted.
+    theme: {
+      light: {
+        colors: {
+          primary100: '#ffe5ea',
+          primary200: '#f7b8c3',
+          primary500: '#e55a6c',
+          primary600: '#d7263d',
+          primary700: '#b01d31',
+          buttonPrimary500: '#e55a6c',
+          buttonPrimary600: '#d7263d',
+          neutral0: '#ffffff',
+          neutral100: '#fff7f8',
+          neutral150: '#fcebee',
+          neutral200: '#f2d0d7',
+          neutral300: '#d9a3af',
+          neutral400: '#b07f8b',
+          neutral500: '#9a6270',
+          neutral600: '#7a4452',
+          neutral700: '#5c2c39',
+          neutral800: '#2b0f16',
+          neutral900: '#1f0a10',
+          neutral1000: '#140508',
+        },
+      },
+      dark: {
+        colors: {
+          primary100: '#3b1219',
+          primary200: '#6e1d2a',
+          primary500: '#e8475b',
+          primary600: '#f0697a',
+          primary700: '#f58c99',
+          buttonPrimary500: '#e8475b',
+          buttonPrimary600: '#d7263d',
+        },
+      },
+    },
     auth: { logo: Logo },
     menu: { logo: Logo },
     head: { favicon: Logo },
@@ -109,5 +148,17 @@ export default {
     // The admin ships <meta name="referrer" content="same-origin">, so YouTube/Vimeo previews in the editor get no
     // Referer and refuse to play (YouTube error 153). Send the bare origin to cross-origin embeds instead (no paths leak).
     document.querySelector('meta[name="referrer"]')?.setAttribute('content', 'strict-origin-when-cross-origin');
+    // Doc fonts: Source Sans 3 body, Bricolage Grotesque headings. The design system hard-codes the body font (no theme
+    // key), so override it with CSS; `html body` outranks its `body` rule, which styled-components injects later.
+    // Google Fonts passes the default CSP (style-src/font-src allow https:).
+    // ponytail: neither font has Arabic glyphs; ar text falls back to the system font.
+    const fonts = document.createElement('link');
+    fonts.rel = 'stylesheet';
+    fonts.href = 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Source+Sans+3:wght@400;600;700&display=swap';
+    const css = document.createElement('style');
+    css.textContent =
+      "html body, html body :is(button, input, textarea, select) { font-family: 'Source Sans 3', 'Segoe UI', system-ui, sans-serif; }" +
+      "html body :is(h1, h2) { font-family: 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif; }";
+    document.head.append(fonts, css);
   },
 };
