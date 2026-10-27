@@ -47,15 +47,27 @@ export function registerMediaPrefixes(strapi: Core.Strapi) {
   const root: string = cfg.providerOptions?.rootPath ?? 'cms';
   const provider: any = strapi.plugin('upload').provider;
   const svc: any = strapi.plugin('upload').service('upload');
-  const withPath = (f: any) => (f?.path ? f : { ...f, path: prefixFromUrl(f?.url, root) });
+  // Always from the stored url: a persisted/incoming file.path is not authoritative.
+  const withPath = (f: any) => ({ ...f, path: prefixFromUrl(f?.url, root) });
 
+  // Prefix per file (a batch may mix folders): group files by prefix, one service call per group.
   const upload = svc.upload;
   svc.upload = async (args: any, opts: any) => {
-    if (!args.data?.path) {
-      const folder = ([] as any[]).concat(args.data?.fileInfo ?? [])[0]?.folder;
-      args = { ...args, data: { ...args.data, path: await folderPrefix(strapi, folder) } };
+    if (args.data?.path) return upload(args, opts);
+    const files: any[] = ([] as any[]).concat(args.files);
+    const infos: any[] = ([] as any[]).concat(args.data?.fileInfo ?? []);
+    const groups = new Map<string, number[]>();
+    for (let i = 0; i < files.length; i++) {
+      const prefix = await folderPrefix(strapi, infos[i]?.folder);
+      groups.set(prefix, [...(groups.get(prefix) ?? []), i]);
     }
-    return upload(args, opts);
+    const out: any[] = [];
+    for (const [path, idx] of groups) {
+      const data = { ...args.data, path, ...(args.data?.fileInfo ? { fileInfo: idx.map((i) => infos[i] ?? {}) } : {}) };
+      const res = await upload({ ...args, data, files: idx.map((i) => files[i]) }, opts);
+      idx.forEach((i, k) => (out[i] = res[k]));
+    }
+    return out;
   };
 
   // Replace keeps hash + url, so it must keep the old prefix too.
