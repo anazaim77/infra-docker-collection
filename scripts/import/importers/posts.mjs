@@ -1,5 +1,6 @@
 // blog <- news (both DBs), news-item <- articles (motmaina only; dr_tariq's 2 articles are unused, Q4). Category relation set on every locale row.
 import { blank, dateOf, hasEn, idMap, publicId, rich, richBlank, text, upsert } from '../lib.mjs';
+import { attachMedia } from '../media.mjs';
 
 const make = ({ name, table, uid, id, catUid, folder, sites }) => ({
   name,
@@ -18,7 +19,7 @@ const make = ({ name, table, uid, id, catUid, folder, sites }) => ({
       const o = { table, folder, legacyId: x[id] };
       const category = cats.get(x.Category_ID);
       if (!category) lossy(x, 'Category_ID', x.Category_ID, 'category not imported, relation left empty');
-      if (!blank(x.Picture)) r.missing_files++; // cover_image: legacy files not reachable yet (Q6/Q8), M4.5 attaches
+      const cover_image = await attachMedia(ctx, { table, row: x, id: x[id], columns: ['Picture'], folder });
       let structured_data = null;
       if (!blank(x.Schema)) {
         try { structured_data = JSON.parse(x.Schema); } catch { lossy(x, 'Schema', null, 'invalid JSON, structured_data left empty'); }
@@ -36,6 +37,7 @@ const make = ({ name, table, uid, id, catUid, folder, sites }) => ({
           structured_data,
           category: category ?? null,
           sort_order: x.Order_In_List ?? 0,
+          ...(cover_image && { cover_image }),
         },
         date: dateOf(x.TimeStamp),
       });

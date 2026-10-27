@@ -1,5 +1,6 @@
 // library-program <- library (both DBs), library-episode <- library_lessons (dr_tariq). Relations (category, program) set on every locale row.
 import { blank, dateOf, hasEn, idMap, publicId, rich, richBlank, text, upsert } from '../lib.mjs';
+import { attachMedia } from '../media.mjs';
 
 const program = {
   name: 'library-program',
@@ -13,14 +14,14 @@ const program = {
       if (blank(x.Title_ar)) { r.skipped++; report.lossy.push({ site: site.code, table: 'library', legacy_id: x.ID, field: 'Title_ar', value: null, reason: 'empty required title, row skipped' }); continue; }
       const category = cats.get(x.Category_ID);
       if (!category) report.lossy.push({ site: site.code, table: 'library', legacy_id: x.ID, field: 'Category_ID', value: x.Category_ID, reason: 'category not imported, relation left empty' });
-      if (!blank(x.Picture)) r.missing_files++; // image: Q6/Q8, M4.5
+      const image = await attachMedia(ctx, { table: 'library', row: x, id: x.ID, columns: ['Picture'], folder: 'library' });
       const o = { table: 'library', folder: 'library', legacyId: x.ID };
       await upsert(ctx, 'library', {
         uid: 'api::library-program.library-program',
         legacyId: x.ID,
         ar: { title: x.Title_ar.trim(), description: await rich(ctx, x.Content_ar, o) },
         en: hasEn(x.Title_en) || !richBlank(x.Content_en) ? { title: text(x.Title_en) ?? x.Title_ar.trim(), description: await rich(ctx, x.Content_en, o) } : null,
-        shared: { public_id: publicId(ctx, x.ID), author: text(x.Author), category: category ?? null, sort_order: x.Order_In_List ?? 0 },
+        shared: { public_id: publicId(ctx, x.ID), author: text(x.Author), category: category ?? null, sort_order: x.Order_In_List ?? 0, ...(image && { image }) },
         date: dateOf(x.TimeStamp),
       });
     }

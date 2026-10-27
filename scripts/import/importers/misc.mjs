@@ -1,5 +1,6 @@
 // dr_tariq only: album <- albums, achievement <- counting, about <- aboutus.
 import { blank, dateOf, hasEn, rich, text, upsert } from '../lib.mjs';
+import { attachMedia } from '../media.mjs';
 
 const album = {
   name: 'album',
@@ -11,13 +12,13 @@ const album = {
     r.source_rows = rows.length;
     for (const x of rows) {
       if (blank(x.Title_ar)) { r.skipped++; report.lossy.push({ site: site.code, table: 'albums', legacy_id: x.Album_ID, field: 'Title_ar', value: null, reason: 'empty required title, row skipped' }); continue; }
-      if (!blank(x.Original_Img) || !blank(x.Thumbnail)) r.missing_files++; // image: Q6/Q8, M4.5
+      const image = await attachMedia(ctx, { table: 'albums', row: x, id: x.Album_ID, columns: ['Original_Img', 'Thumbnail'], folder: 'albums' });
       await upsert(ctx, 'albums', {
         uid: 'api::album.album',
         legacyId: x.Album_ID,
         ar: { title: x.Title_ar.trim(), subtitle: text(x.Subtitle_ar), description: text(x.Content_ar) },
         en: hasEn(x.Title_en, x.Subtitle_en, x.Content_en) ? { title: text(x.Title_en) ?? x.Title_ar.trim(), subtitle: text(x.Subtitle_en), description: text(x.Content_en) } : null,
-        shared: { sort_order: x.Order_In_List ?? 0 },
+        shared: { sort_order: x.Order_In_List ?? 0, ...(image && { image }) },
         date: dateOf(x.Date),
       });
     }
@@ -36,12 +37,12 @@ const achievement = {
     for (const x of rows) {
       if (blank(x.Title_ar)) { r.skipped++; report.lossy.push({ site: site.code, table: 'counting', legacy_id: x.ID, field: 'Title_ar', value: null, reason: 'empty required title, row skipped' }); continue; }
       const total = text(x.Total);
-      if (!blank(x.Icon)) r.missing_files++;
+      const icon = await attachMedia(ctx, { table: 'counting', row: x, id: x.ID, columns: ['Icon'], folder: 'achievements' });
       await upsert(ctx, 'counting', {
         uid: 'api::achievement.achievement',
         legacyId: x.ID,
         ar: { title: x.Title_ar.trim() },
-        shared: { period: total && total !== '--' ? total : null, sort_order: 0 },
+        shared: { period: total && total !== '--' ? total : null, sort_order: 0, ...(icon && { icon }) },
         date: dateOf(x.created_at),
       });
     }
@@ -57,7 +58,7 @@ const about = {
     const r = report.row(site.code, 'aboutus');
     r.source_rows = rows.length;
     for (const x of rows) {
-      if (!blank(x.Picture)) r.missing_files++; // image: Q6/Q8, M4.5
+      const image = await attachMedia(ctx, { table: 'aboutus', row: x, id: x.ID, columns: ['Picture'], folder: 'about' });
       const o = { table: 'aboutus', folder: 'about', legacyId: x.ID };
       const loc = async (l) => ({ content: await rich(ctx, x[`Content_${l}`], o), vision: await rich(ctx, x[`Vision_${l}`], o), mission: await rich(ctx, x[`Mission_${l}`], o), message: await rich(ctx, x[`Message_${l}`], o) });
       const en = await loc('en');
@@ -66,7 +67,7 @@ const about = {
         legacyId: x.ID,
         ar: await loc('ar'),
         en: Object.values(en).some(Boolean) ? en : null,
-        shared: { sort_order: 0 },
+        shared: { sort_order: 0, ...(image && { image }) },
         date: dateOf(x.Date),
       });
     }

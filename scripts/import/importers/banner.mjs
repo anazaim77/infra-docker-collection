@@ -1,6 +1,7 @@
 // banner <- website_slider only. Website_Slider / Mobile_Slider flags -> placement home-web / home-mobile; a slide with both flags becomes two banners
 // (placement is required and single-valued). Categories are not migrated.
 import { blank, dateOf, hasEn, text, upsert } from '../lib.mjs';
+import { attachMedia } from '../media.mjs';
 
 const PLACEMENTS = [['Website_Slider', 'home-web'], ['Mobile_Slider', 'home-mobile']];
 
@@ -17,7 +18,8 @@ export default {
       // dr_tariq's table has no flags: every slide is the home hero (web)
       const places = have.has('Website_Slider') ? PLACEMENTS.filter(([c]) => x[c] === 1).map(([, p]) => p) : ['home-web'];
       if (!places.length) { r.skipped++; report.lossy.push({ site: site.code, table: 'website_slider', legacy_id: x.Slide_ID, field: 'placement', value: null, reason: 'neither Website_Slider nor Mobile_Slider set, row skipped' }); continue; }
-      r.missing_files += [x.Slide_Image, x.Slide_Image_Phone].filter((v) => !blank(v)).length * places.length; // image / mobile_image: Q6/Q8, M4.5
+      const image = await attachMedia(ctx, { table: 'website_slider', row: x, id: x.Slide_ID, columns: ['Slide_Image'], folder: 'banners' });
+      const mobile_image = await attachMedia(ctx, { table: 'website_slider', row: x, id: x.Slide_ID, columns: ['Slide_Image_Phone'], folder: 'banners' });
       for (const placement of places) {
         if (blank(x.Title_ar)) report.lossy.push({ site: site.code, table: 'website_slider', legacy_id: x.Slide_ID, field: 'Title_ar', value: null, reason: 'empty required title, "Slide <id>" used' });
         const title = text(x.Title_ar) ?? `Slide ${x.Slide_ID}`;
@@ -27,7 +29,7 @@ export default {
           match: { [site.legacyField]: x.Slide_ID, placement },
           ar: { title, subtitle: text(x.SubTitle_ar), caption: text(x.Slide_Caption_ar) },
           en: hasEn(x.Title_en, x.SubTitle_en, x.Slide_Caption_en) ? { title: text(x.Title_en) ?? title, subtitle: text(x.SubTitle_en), caption: text(x.Slide_Caption_en) } : null,
-          shared: { placement, link_url: text(x.Target_Link), sort_order: x.Order_In_List ?? 0 },
+          shared: { placement, link_url: text(x.Target_Link), sort_order: x.Order_In_List ?? 0, ...(image && { image }), ...(mobile_image && { mobile_image }) },
           date: dateOf(x.Date),
         });
       }

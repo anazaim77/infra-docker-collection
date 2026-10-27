@@ -58,6 +58,7 @@ try {
   console.log('\nREPORT');
   console.table(report.rows);
   console.log(JSON.stringify(report.rows));
+  if (report.media) console.log('MEDIA PER COLUMN', JSON.stringify(report.media));
   if (report.missing.length) console.log('MISSING FILES', JSON.stringify(report.missing.slice(0, 50)), report.missing.length > 50 ? `... ${report.missing.length} total` : '');
   if (report.lossy.length) console.log('LOSSY / SKIPPED VALUES', report.lossy.length, JSON.stringify(report.lossy));
   if (Object.keys(report.tags).length) console.log('UNKNOWN TAGS', JSON.stringify(report.tags));

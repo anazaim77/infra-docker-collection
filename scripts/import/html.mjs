@@ -40,11 +40,42 @@ export async function fetchLegacyFile(site, src) {
   else rel = src;
   if (!base) return null;
   try {
-    const res = await fetch(new URL(rel.replace(/^\/+/, ''), base.replace(/\/*$/, '/')), { signal: AbortSignal.timeout(30000) });
-    if (!res.ok) return null;
-    return { buffer: Buffer.from(await res.arrayBuffer()), mime: (res.headers.get('content-type') ?? '').split(';')[0].trim() };
+    return await getWithRetry(new URL(rel.replace(/^\/+/, ''), base.replace(/\/*$/, '/')));
   } catch {
     return null;
+  }
+}
+
+// Robust GET: at most FETCH_CONCURRENCY in flight, 30 s timeout, FETCH_RETRIES retries on network errors / 5xx / 429 (a 4xx is final).
+// A text/* answer (an HTML error page served with 200) is not a file -> null.
+const FETCH_CONCURRENCY = 4;
+const FETCH_RETRIES = 2;
+let inflight = 0;
+const waiting = [];
+async function slot() {
+  if (inflight >= FETCH_CONCURRENCY) await new Promise((resolve) => waiting.push(resolve));
+  inflight++;
+}
+const release = () => { inflight--; waiting.shift()?.(); };
+
+async function getWithRetry(url) {
+  await slot();
+  try {
+    for (let i = 0; i <= FETCH_RETRIES; i++) {
+      try {
+        const res = await fetch(url, { signal: AbortSignal.timeout(30000) });
+        if (res.ok) {
+          const mime = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+          if (mime.startsWith('text/')) return null;
+          return { buffer: Buffer.from(await res.arrayBuffer()), mime };
+        }
+        if (res.status < 500 && res.status !== 429) return null;
+      } catch { /* timeout / network: retry */ }
+      if (i < FETCH_RETRIES) await new Promise((r) => setTimeout(r, 500 * 2 ** i));
+    }
+    return null;
+  } finally {
+    release();
   }
 }
 
@@ -57,23 +88,23 @@ async function folderId(strapi, name) {
   return (cache[name] = { id: top.id, path: top.path });
 }
 
-const cache = new WeakMap(); // strapi -> Map<folder:sha, url> : dedupe inside a run without a DB round trip
+const cache = new WeakMap(); // strapi -> Map<folder:sha, {url,id}> : dedupe inside a run without a DB round trip
 
 /**
  * Upload once per (folder, content hash). The hash lives in the file name `<sha256>.<ext>` (hash/caption/alt are editor-facing or
- * overwritten by Strapi), so a re-run finds it with a name lookup and uploads nothing. Returns { url, created }.
+ * overwritten by Strapi), so a re-run finds it with a name lookup and uploads nothing. Returns { url, id, created }.
  */
 export async function uploadOnce(ctx, buffer, mime, folder) {
   const { strapi } = ctx;
   const sha = createHash('sha256').update(buffer).digest('hex');
   const memo = cache.get(strapi) ?? cache.set(strapi, new Map()).get(strapi);
   const key = `${folder}:${sha}`;
-  if (memo.has(key)) return { url: memo.get(key), created: false };
+  if (memo.has(key)) return { ...memo.get(key), created: false };
   const f = await folderId(strapi, folder);
   const found = await strapi.db.query(FILE).findOne({ where: { name: { $startsWith: `${sha}.` }, folderPath: f.path } });
   if (found) {
-    memo.set(key, found.url);
-    return { url: found.url, created: false };
+    memo.set(key, { url: found.url, id: found.id });
+    return { url: found.url, id: found.id, created: false };
   }
   const name = `${sha}.${extOf(mime)}`;
   const dir = await mkdtemp(path.join(tmpdir(), 'cms-img-'));
@@ -84,8 +115,8 @@ export async function uploadOnce(ctx, buffer, mime, folder) {
       data: { fileInfo: { name, folder: f.id } },
       files: { filepath, originalFilename: name, mimetype: mime, size: buffer.length },
     });
-    memo.set(key, file.url);
-    return { url: file.url, created: true };
+    memo.set(key, { url: file.url, id: file.id });
+    return { url: file.url, id: file.id, created: true };
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
