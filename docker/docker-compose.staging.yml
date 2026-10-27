@@ -1,0 +1,22 @@
+services:
+  cms:
+    image: ${CMS_IMAGE:-ghcr.io/motmaina/cms:staging-latest}
+    container_name: motmaina-cms-stg
+    ports:
+      - '127.0.0.1:${CMS_HOST_PORT:-1337}:1337' # nginx proxies to this; localhost only
+    env_file:
+      - ../.env
+    restart: unless-stopped
+    # No volumes: uploads go to OSS (UPLOAD_S3_*), DB is external.
+    cpus: '1.00'
+    mem_limit: 1g
+    mem_reservation: 512m
+    logging:
+      driver: 'json-file'
+      options:
+        max-size: '10m'
+        max-file: '5'
+        compress: 'true'
+    labels:
+      - 'service=motmaina-cms'
+      - 'environment=staging'

@@ -1,0 +1,55 @@
+name: Migrate Legacy Content to CMS Staging
+
+# Runs scripts/import/run.mjs inside the running staging container (motmaina-cms-stg).
+# Deploy staging first: the script ships in the image. Re-running only updates (idempotent).
+on:
+  workflow_dispatch:
+    inputs:
+      sites:
+        description: Which legacy site to import
+        type: choice
+        options: [both, motmaina, dr_tariq]
+        default: both
+      only:
+        description: "Importer names, comma separated (empty = all), e.g. site,blog-category,blog"
+        type: string
+        default: ""
+
+concurrency:
+  group: cms-staging-migrate
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    timeout-minutes: 120
+    runs-on: motmaina-stg-v2
+    environment: staging
+    steps:
+      - name: Run import in the staging container
+        env:
+          SITES: ${{ inputs.sites }}
+          ONLY: ${{ inputs.only }}
+          LEGACY_MTM_DATABASE_URL: ${{ secrets.LEGACY_MTM_DATABASE_URL }}
+          LEGACY_DRT_DATABASE_URL: ${{ secrets.LEGACY_DRT_DATABASE_URL }}
+          LEGACY_MTM_FILES_BASE_URL: ${{ vars.LEGACY_MTM_FILES_BASE_URL }}
+          LEGACY_DRT_FILES_BASE_URL: ${{ vars.LEGACY_DRT_FILES_BASE_URL }}
+        run: |
+          set -euo pipefail
+          docker ps --format '{{.Names}}' | grep -qx motmaina-cms-stg || { echo "::error::motmaina-cms-stg is not running, deploy first"; exit 1; }
+          docker exec motmaina-cms-stg test -f scripts/import/run.mjs || { echo "::error::scripts/import is not in the image"; exit 1; }
+          args=(--allow-remote) # the target is the staging DB by design (DATABASE_SSL may be on)
+          case "$SITES" in
+            motmaina|dr_tariq) args+=(--site "$SITES") ;;
+            both) ;;
+            *) echo "::error::invalid sites"; exit 1 ;;
+          esac
+          if [ -n "$ONLY" ]; then
+            [[ "$ONLY" =~ ^[a-z0-9,-]+$ ]] || { echo "::error::invalid only list"; exit 1; }
+            args+=(--only "$ONLY")
+          fi
+          [ -n "$LEGACY_MTM_DATABASE_URL$LEGACY_DRT_DATABASE_URL" ] || { echo "::error::Set LEGACY_MTM_DATABASE_URL / LEGACY_DRT_DATABASE_URL"; exit 1; }
+          # Legacy values go in by name from this step's env, never on the command line. The runner prints the report.
+          docker exec \
+            -e LEGACY_MTM_DATABASE_URL -e LEGACY_DRT_DATABASE_URL \
+            -e LEGACY_MTM_FILES_BASE_URL -e LEGACY_DRT_FILES_BASE_URL \
+            -w /app motmaina-cms-stg node scripts/import/run.mjs "${args[@]}"

@@ -72,6 +72,40 @@ DATABASE_HOST=127.0.0.1 DATABASE_PORT=3311 DATABASE_NAME=cms DATABASE_USERNAME=c
 - `--check-html`: dry run of the transform over legacy motmaina `news` (`Content_ar/en`), uploads images, creates no documents, fails if a `data:image` survives or an output is >= 1 MB.
 - Refuses to run when `DATABASE_SSL` is on (remote DB) unless `--allow-remote`.
 
+## Staging deploy (cms M1.3)
+
+Push to `master` (or run **Deploy CMS Staging** manually) builds `ghcr.io/<owner>/cms` on `[self-hosted, motmaina-Mac-mini]`, then on runner `motmaina-stg-v2` renders `.env` from `.env.staging` with `envsubst` (fails closed on missing required keys), starts `docker/docker-compose.staging.yml` (container `motmaina-cms-stg`, `127.0.0.1:${CMS_HOST_PORT:-1337}`), waits for `/_health` (204), deletes `.env`, and installs the nginx conf. Same pattern as the backend `stg-deployment.yml`. No volumes: DB is external, uploads go to OSS.
+
+### GitHub environment `staging`: secrets
+
+`APP_KEYS`, `API_TOKEN_SALT`, `ADMIN_JWT_SECRET`, `TRANSFER_TOKEN_SALT`, `JWT_SECRET`, `ENCRYPTION_KEY` (generate each with `openssl rand -base64 32`; `APP_KEYS` = 4 values joined by commas, never reuse dev/prod values),
+`DATABASE_HOST`, `DATABASE_NAME`, `DATABASE_USERNAME`, `DATABASE_PASSWORD` (`DATABASE_PORT` optional secret, default 3306),
+`UPLOAD_S3_BUCKET`, `UPLOAD_S3_ACCESS_KEY_ID`, `UPLOAD_S3_SECRET_ACCESS_KEY`,
+`SMTP_USERNAME`, `SMTP_PASSWORD` (optional),
+`STRAPI_ADMIN_EMAIL`, `STRAPI_ADMIN_PASSWORD` (only for the first-admin step),
+`LEGACY_MTM_DATABASE_URL`, `LEGACY_DRT_DATABASE_URL` (migration only, `mysql://user:pass@host:3306/db`, read-only user).
+
+### GitHub environment `staging`: variables
+
+Required: `UPLOAD_S3_ENDPOINT`, `UPLOAD_CDN_URL`, `PUBLIC_URL` (e.g. `https://cms-stg.motmaina.com`), `ADMIN_URL` (e.g. `https://cms-stg.motmaina.com/admin`).
+Optional: `CMS_HOST_PORT` (default 1337; set it if the host already uses 1337), `DATABASE_SSL` (`true` for TiDB Cloud), `DATABASE_POOL_MIN`/`DATABASE_POOL_MAX`, `UPLOAD_S3_REGION`, `UPLOAD_S3_FORCE_PATH_STYLE`, `UPLOAD_ROOT_PATH` (default `cms`), `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_FROM`, `SMTP_REPLY_TO` (empty `SMTP_HOST` = no mail, deploy warns), `LEGACY_MTM_FILES_BASE_URL`, `LEGACY_DRT_FILES_BASE_URL` (migration only).
+
+The CMS DB must exist (MySQL 8 / TiDB, `utf8mb4_unicode_ci`). The first boot on an empty DB creates the schema; if it fails once with `Duplicate key name`, re-run the workflow.
+
+### DNS, TLS, nginx
+
+1. DNS: point `cms-stg.motmaina.com` (placeholder, confirm the subdomain) at the staging host. TLS is assumed to be terminated in front (Cloudflare), like `api-stg`: the nginx conf listens on 80 and forwards `X-Forwarded-Proto`; `SERVER_PROXY=true` makes Strapi trust it (secure admin cookies).
+2. The workflow's `reload-nginx` job copies `docker/staging/nginx/cms-stg.motmaina.com.conf` to `/etc/nginx/sites-available`, links it, runs `nginx -t` and reloads (needs the same passwordless `sudo` as the backend). Upload limit is 50m; change `client_max_body_size` there if needed.
+3. If you rename the subdomain, edit `server_name` in that file and the two URL vars.
+
+### First admin
+
+Run **Deploy CMS Staging** manually with `create_admin` ticked. It calls `strapi admin:create-user` with the two admin secrets only when `/admin/init` reports no admin (safe to re-run). The password must satisfy Strapi's rules (8+ chars, upper, lower, digit).
+
+### Run the migration
+
+Actions -> **Migrate Legacy Content to CMS Staging** -> Run workflow. Inputs: `sites` (`both`, `motmaina`, `dr_tariq`) and `only` (comma list of importer names, empty = all, e.g. `site,blog-category`). It runs `node scripts/import/run.mjs --allow-remote` inside `motmaina-cms-stg` (the importer ships in the image) and prints the per-table report in the job log; re-runs only update. The legacy DBs must be reachable from the staging host. Deploy first so the container runs the latest importer.
+
 ## Run without Docker (external DB, e.g. TiDB Cloud)
 
 Requires Node 22 (`.nvmrc`; Strapi supports 20-24) and a MySQL-compatible database with a `cms` database (`utf8mb4_unicode_ci`).
@@ -109,6 +143,7 @@ Stop the Docker stack first (or change `STRAPI_HOST_PORT`), both use port 1337.
 | `SMTP_FROM`, `SMTP_REPLY_TO` | Sender / reply-to address (reply-to defaults to from) |
 | `PUBLIC_URL` | Public base URL of the CMS (links in emails, e.g. `https://cms.example.com`). Empty = derived from host/port |
 | `ADMIN_URL` | Admin panel URL or path (own subdomain, e.g. `https://cms.example.com/admin`). Empty = `/admin`. Also the base of the admin invitation mail link (`/auth/register?registrationToken=...`, cms M2.5); needs an absolute `ADMIN_URL` or `PUBLIC_URL`; if neither is set no invitation mail is sent (warning in the log, the UI link still works) |
+| `SERVER_PROXY` | `true` behind a TLS-terminating proxy (staging/prod): Koa trusts `X-Forwarded-Proto`. Default `false` |
 | `STRAPI_HOST_PORT`, `MYSQL_HOST_PORT`, `LOCAL_DB_PASSWORD` | Optional, compose only |
 
 Generate each secret with `openssl rand -base64 16`. Use different values per environment and never change `API_TOKEN_SALT` after go-live.

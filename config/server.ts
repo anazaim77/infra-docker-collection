@@ -5,6 +5,8 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Server =>
   port: env.int('PORT', 1337),
   // Public base URL of the CMS (used in emails such as password reset). Blank = derived from host/port.
   url: env('PUBLIC_URL', ''),
+  // true behind a TLS-terminating proxy (staging/prod): trusts X-Forwarded-Proto so admin cookies get the secure flag.
+  proxy: env.bool('SERVER_PROXY', false),
   app: {
     keys: env.array('APP_KEYS')!,
   },

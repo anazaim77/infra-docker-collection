@@ -133,3 +133,4 @@ build
 .strapi-cloud.json
 # docker: keep init SQL (*.sql is ignored above)
 !docker/mysql-init/*.sql
+!.env.staging

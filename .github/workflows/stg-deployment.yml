@@ -1,0 +1,245 @@
+name: Deploy CMS Staging
+
+on:
+  workflow_dispatch:
+    inputs:
+      create_admin:
+        description: Create the first admin from STRAPI_ADMIN_EMAIL / STRAPI_ADMIN_PASSWORD (skipped if an admin exists)
+        type: boolean
+        default: false
+  push:
+    branches: [master]
+
+concurrency:
+  group: cms-staging
+  cancel-in-progress: false
+
+jobs:
+  build-and-push:
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    runs-on: [self-hosted, motmaina-Mac-mini]
+    environment: staging
+    outputs:
+      image: ${{ steps.set-output.outputs.image }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+        with:
+          driver: docker-container
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # No app secrets in build-args/ENV: the image is config-free, .env is rendered at deploy time.
+      - name: Build and push cms image
+        id: build
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/amd64
+          push: true
+          provenance: false
+          sbom: false
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/cms:staging-${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/cms:staging-latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max,ignore-error=true
+
+      - name: Set output image
+        id: set-output
+        run: |
+          DIGEST="${{ steps.build.outputs.digest }}"
+          if [ -z "$DIGEST" ]; then
+            echo "::error::Build did not produce a digest, cannot pin image"
+            exit 1
+          fi
+          IMAGE_WITH_DIGEST="ghcr.io/${{ github.repository_owner }}/cms@${DIGEST}"
+          echo "image=${IMAGE_WITH_DIGEST}" >> "$GITHUB_OUTPUT"
+          echo "Pinned image: ${IMAGE_WITH_DIGEST}"
+
+  prune-ghcr:
+    timeout-minutes: 5
+    needs: build-and-push
+    permissions:
+      packages: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Keep only the latest 2 GHCR package versions
+        uses: actions/delete-package-versions@v5
+        continue-on-error: true
+        with:
+          package-name: cms
+          package-type: container
+          min-versions-to-keep: 2
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+  deploy:
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    runs-on: motmaina-stg-v2
+    needs: build-and-push
+    environment: staging
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull cms image
+        run: |
+          CMS_IMAGE="${{ needs.build-and-push.outputs.image }}"
+          echo "Pulling $CMS_IMAGE"
+          docker pull "$CMS_IMAGE"
+
+      - name: Prepare .env file for container
+        env:
+          APP_KEYS: ${{ secrets.APP_KEYS }}
+          API_TOKEN_SALT: ${{ secrets.API_TOKEN_SALT }}
+          ADMIN_JWT_SECRET: ${{ secrets.ADMIN_JWT_SECRET }}
+          TRANSFER_TOKEN_SALT: ${{ secrets.TRANSFER_TOKEN_SALT }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          ENCRYPTION_KEY: ${{ secrets.ENCRYPTION_KEY }}
+          DATABASE_HOST: ${{ secrets.DATABASE_HOST }}
+          DATABASE_PORT: ${{ secrets.DATABASE_PORT || '3306' }}
+          DATABASE_NAME: ${{ secrets.DATABASE_NAME }}
+          DATABASE_USERNAME: ${{ secrets.DATABASE_USERNAME }}
+          DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
+          DATABASE_SSL: ${{ vars.DATABASE_SSL || 'false' }}
+          DATABASE_POOL_MIN: ${{ vars.DATABASE_POOL_MIN || '2' }}
+          DATABASE_POOL_MAX: ${{ vars.DATABASE_POOL_MAX || '10' }}
+          UPLOAD_S3_BUCKET: ${{ secrets.UPLOAD_S3_BUCKET }}
+          UPLOAD_S3_ACCESS_KEY_ID: ${{ secrets.UPLOAD_S3_ACCESS_KEY_ID }}
+          UPLOAD_S3_SECRET_ACCESS_KEY: ${{ secrets.UPLOAD_S3_SECRET_ACCESS_KEY }}
+          UPLOAD_S3_ENDPOINT: ${{ vars.UPLOAD_S3_ENDPOINT }}
+          UPLOAD_S3_REGION: ${{ vars.UPLOAD_S3_REGION }}
+          UPLOAD_S3_FORCE_PATH_STYLE: ${{ vars.UPLOAD_S3_FORCE_PATH_STYLE || 'false' }}
+          UPLOAD_CDN_URL: ${{ vars.UPLOAD_CDN_URL }}
+          UPLOAD_ROOT_PATH: ${{ vars.UPLOAD_ROOT_PATH || 'cms' }}
+          SMTP_HOST: ${{ vars.SMTP_HOST }}
+          SMTP_PORT: ${{ vars.SMTP_PORT || '587' }}
+          SMTP_SECURE: ${{ vars.SMTP_SECURE || 'false' }}
+          SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SMTP_FROM: ${{ vars.SMTP_FROM }}
+          SMTP_REPLY_TO: ${{ vars.SMTP_REPLY_TO }}
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+          ADMIN_URL: ${{ vars.ADMIN_URL }}
+        run: |
+          set -euo pipefail
+          umask 077
+          # Fail closed if required secrets/vars are missing. SMTP_* is optional (empty SMTP_HOST = no mail sent).
+          required=(
+            APP_KEYS API_TOKEN_SALT ADMIN_JWT_SECRET TRANSFER_TOKEN_SALT JWT_SECRET ENCRYPTION_KEY
+            DATABASE_HOST DATABASE_PORT DATABASE_NAME DATABASE_USERNAME DATABASE_PASSWORD
+            UPLOAD_S3_BUCKET UPLOAD_S3_ACCESS_KEY_ID UPLOAD_S3_SECRET_ACCESS_KEY UPLOAD_S3_ENDPOINT UPLOAD_CDN_URL
+            PUBLIC_URL ADMIN_URL
+          )
+          for key in "${required[@]}"; do
+            if [ -z "${!key:-}" ]; then
+              echo "::error::Missing required staging secret/var: $key"
+              exit 1
+            fi
+          done
+          if [ -z "${SMTP_HOST:-}" ]; then
+            echo "::warning::SMTP_HOST empty: admin password-reset and invitation mails will not be sent"
+          fi
+          envsubst < .env.staging > .env
+          chmod 600 .env
+
+      - name: Start stack from GHCR image
+        env:
+          CMS_IMAGE: ${{ needs.build-and-push.outputs.image }}
+          CMS_HOST_PORT: ${{ vars.CMS_HOST_PORT || '1337' }}
+        run: |
+          set -euo pipefail
+          docker compose --env-file .env -f docker/docker-compose.staging.yml pull
+          docker compose --env-file .env -f docker/docker-compose.staging.yml up -d --no-build
+
+      - name: Health check
+        env:
+          CMS_HOST_PORT: ${{ vars.CMS_HOST_PORT || '1337' }}
+        run: |
+          set -euo pipefail
+          # Strapi answers 204 on /_health. First boot on an empty DB syncs the schema, so allow ~3 min.
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${CMS_HOST_PORT}/_health" || true)
+            echo "Health attempt $i/60 -> HTTP $code"
+            if [ "$code" = "204" ]; then
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "::error::Service did not become healthy"
+          docker logs --tail 100 motmaina-cms-stg || true
+          exit 1
+
+      - name: Create first admin
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.create_admin }}
+        env:
+          CMS_HOST_PORT: ${{ vars.CMS_HOST_PORT || '1337' }}
+          STRAPI_ADMIN_EMAIL: ${{ secrets.STRAPI_ADMIN_EMAIL }}
+          STRAPI_ADMIN_PASSWORD: ${{ secrets.STRAPI_ADMIN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$STRAPI_ADMIN_EMAIL" ] || [ -z "$STRAPI_ADMIN_PASSWORD" ]; then
+            echo "::error::Set secrets STRAPI_ADMIN_EMAIL and STRAPI_ADMIN_PASSWORD"
+            exit 1
+          fi
+          # /admin/init is public and reports whether any admin exists: idempotent, never adds a second super admin.
+          if curl -fs "http://127.0.0.1:${CMS_HOST_PORT}/admin/init" | grep -q '"hasAdmin":true'; then
+            echo "An admin already exists, skipping."
+            exit 0
+          fi
+          # Credentials go through the container env, not the command line.
+          docker exec -e STRAPI_ADMIN_EMAIL -e STRAPI_ADMIN_PASSWORD motmaina-cms-stg sh -c \
+            'npx strapi admin:create-user --email "$STRAPI_ADMIN_EMAIL" --password "$STRAPI_ADMIN_PASSWORD" --firstname Admin --lastname CMS'
+
+      - name: Verify deployment
+        run: |
+          docker ps | grep motmaina-cms-stg
+          docker logs --tail 20 motmaina-cms-stg
+
+      - name: Cleanup secrets and Docker after deploy
+        if: ${{ always() }}
+        run: |
+          rm -f .env
+          docker container prune -f || true
+          docker image prune -af || true
+          docker builder prune -af || true
+
+  reload-nginx:
+    needs: deploy
+    runs-on: motmaina-stg-v2
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Nginx config
+        env:
+          CMS_HOST_PORT: ${{ vars.CMS_HOST_PORT || '1337' }}
+        run: |
+          # The conf proxies to 127.0.0.1:1337; rewrite it when CMS_HOST_PORT differs.
+          sed "s#127.0.0.1:1337#127.0.0.1:${CMS_HOST_PORT}#" docker/staging/nginx/cms-stg.motmaina.com.conf \
+            | sudo tee /etc/nginx/sites-available/cms-stg.motmaina.com.conf > /dev/null
+          sudo ln -sf /etc/nginx/sites-available/cms-stg.motmaina.com.conf /etc/nginx/sites-enabled/cms-stg.motmaina.com.conf
+          sudo nginx -t
+          sudo systemctl reload nginx
