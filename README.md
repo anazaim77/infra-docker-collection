@@ -88,8 +88,8 @@ Push to `master` (or run **Deploy CMS Staging** manually) builds `ghcr.io/<owner
 
 ### GitHub environment `stg`: variables
 
-Required: `UPLOAD_S3_ENDPOINT`, `UPLOAD_CDN_URL`, `PUBLIC_URL` (e.g. `https://cms-stg.motmaina.com`), `ADMIN_URL` (e.g. `https://cms-stg.motmaina.com/admin`).
-Optional: `CMS_HOST_PORT` (default 1337; set it if the host already uses 1337), `DATABASE_SSL` (`true` for TiDB Cloud), `DATABASE_POOL_MIN`/`DATABASE_POOL_MAX`, `UPLOAD_S3_REGION`, `UPLOAD_S3_FORCE_PATH_STYLE`, `UPLOAD_ROOT_PATH` (default `cms`), `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_FROM`, `SMTP_REPLY_TO` (empty `SMTP_HOST` = no mail, deploy warns), `LEGACY_MTM_FILES_BASE_URL`, `LEGACY_DRT_FILES_BASE_URL` (migration only).
+Required: `UPLOAD_S3_ENDPOINT`, `PUBLIC_URL` (e.g. `https://cms-stg.motmaina.com`), `ADMIN_URL` (e.g. `https://cms-stg.motmaina.com/admin`).
+Optional: `UPLOAD_CDN_URL` (empty = default OSS bucket URL in file URLs), `CMS_HOST_PORT` (default 1337; set it if the host already uses 1337), `DATABASE_SSL` (`true` for TiDB Cloud), `DATABASE_POOL_MIN`/`DATABASE_POOL_MAX`, `UPLOAD_S3_REGION`, `UPLOAD_S3_FORCE_PATH_STYLE`, `UPLOAD_ROOT_PATH` (default `cms`), `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_FROM`, `SMTP_REPLY_TO` (empty `SMTP_HOST` = no mail, deploy warns), `LEGACY_MTM_FILES_BASE_URL`, `LEGACY_DRT_FILES_BASE_URL` (migration only).
 
 The CMS DB must exist (MySQL 8 / TiDB, `utf8mb4_unicode_ci`). The first boot on an empty DB creates the schema; if it fails once with `Duplicate key name`, re-run the workflow.
 
