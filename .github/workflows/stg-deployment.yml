@@ -20,7 +20,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    runs-on: [self-hosted, motmaina-Mac-mini]
+    runs-on: ubuntu-latest
     environment: staging
     outputs:
       image: ${{ steps.set-output.outputs.image }}
