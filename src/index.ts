@@ -1,5 +1,6 @@
 import type { Core, UID } from '@strapi/strapi';
 import { registerAutoFields } from './utils/auto-fields';
+import { registerInviteMail } from './utils/invite-mail';
 import { closePublicRole, dropDefaultTokens, ensureRoles } from './utils/roles';
 
 const LOCALES = [
@@ -80,6 +81,7 @@ async function hideIn(strapi: Core.Strapi, svc: any, map: Record<string, string[
 export default {
   register({ strapi }: { strapi: Core.Strapi }) {
     registerAutoFields(strapi);
+    registerInviteMail(strapi);
   },
 
   async bootstrap({ strapi }: { strapi: Core.Strapi }) {
