@@ -1,5 +1,6 @@
 import type { Core, UID } from '@strapi/strapi';
 import { registerAutoFields } from './utils/auto-fields';
+import { ensureMediaFolders, registerMediaPrefixes } from './utils/media-folders';
 import { registerInviteMail } from './utils/invite-mail';
 import { closePublicRole, dropDefaultTokens, ensureRoles } from './utils/roles';
 
@@ -85,6 +86,8 @@ export default {
   },
 
   async bootstrap({ strapi }: { strapi: Core.Strapi }) {
+    registerMediaPrefixes(strapi);
+    await ensureMediaFolders(strapi);
     await ensureLocales(strapi);
     await ensureSites(strapi);
     await hideLegacyFields(strapi);
