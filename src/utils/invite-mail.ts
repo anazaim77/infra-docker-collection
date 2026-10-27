@@ -4,8 +4,13 @@ import type { Core } from '@strapi/strapi';
 async function sendInvite(strapi: Core.Strapi, user: any) {
   // Only pending invitations: first admin / SSO / already-active users have no token or are active.
   if (!user?.registrationToken || user.isActive) return;
+  // Needs an explicit public URL (ADMIN_URL absolute, or PUBLIC_URL); a host:port guess would mail a dead link.
+  if (!strapi.config.get('server.url') && !/^https?:\/\//.test(strapi.config.get('admin.url') as string)) {
+    strapi.log.warn(`Invitation mail to ${user.email} not sent: set ADMIN_URL or PUBLIC_URL`);
+    return;
+  }
   try {
-    // Same base as the password-reset mail (ADMIN_URL / PUBLIC_URL, else derived from host:port).
+    // Same base as the password-reset mail.
     const url = `${strapi.config.get('admin.absoluteUrl')}/auth/register?registrationToken=${user.registrationToken}`;
     await strapi.plugin('email').service('email').send({
       to: user.email,
@@ -22,7 +27,15 @@ export function registerInviteMail(strapi: Core.Strapi) {
   strapi.db.lifecycles.subscribe({
     models: ['admin::user'],
     afterCreate: (e) => sendInvite(strapi, e.result),
-    // Token set/changed on an update = regenerated invitation. Registration clears it (null) -> skipped.
-    afterUpdate: (e) => (e.params?.data?.registrationToken ? sendInvite(strapi, e.result) : undefined),
+    // Regenerated invitation = token changed on an update. Registration clears it (null) -> skipped.
+    beforeUpdate: async (e) => {
+      if (e.params?.data?.registrationToken) {
+        e.state.prev = (await strapi.db.query('admin::user').findOne({ where: e.params.where }))?.registrationToken;
+      }
+    },
+    afterUpdate: (e) =>
+      e.params?.data?.registrationToken && e.result?.registrationToken !== e.state.prev
+        ? sendInvite(strapi, e.result)
+        : undefined,
   });
 }

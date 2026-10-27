@@ -74,7 +74,7 @@ Stop the Docker stack first (or change `STRAPI_HOST_PORT`), both use port 1337.
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | SMTP login (leave both empty for an open relay). New credentials only, never the legacy dr_tariq `SMTP_*` values |
 | `SMTP_FROM`, `SMTP_REPLY_TO` | Sender / reply-to address (reply-to defaults to from) |
 | `PUBLIC_URL` | Public base URL of the CMS (links in emails, e.g. `https://cms.example.com`). Empty = derived from host/port |
-| `ADMIN_URL` | Admin panel URL or path (own subdomain, e.g. `https://cms.example.com/admin`). Empty = `/admin`. Also the base of the admin invitation mail link (`/auth/register?registrationToken=...`, cms M2.5); in staging/prod set it (or `PUBLIC_URL`), else the link points to host:port |
+| `ADMIN_URL` | Admin panel URL or path (own subdomain, e.g. `https://cms.example.com/admin`). Empty = `/admin`. Also the base of the admin invitation mail link (`/auth/register?registrationToken=...`, cms M2.5); needs an absolute `ADMIN_URL` or `PUBLIC_URL`; if neither is set no invitation mail is sent (warning in the log, the UI link still works) |
 | `STRAPI_HOST_PORT`, `MYSQL_HOST_PORT`, `LOCAL_DB_PASSWORD` | Optional, compose only |
 
 Generate each secret with `openssl rand -base64 16`. Use different values per environment and never change `API_TOKEN_SALT` after go-live.
