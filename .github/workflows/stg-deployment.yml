@@ -222,9 +222,10 @@ jobs:
         if: ${{ always() }}
         run: |
           rm -f .env
-          docker container prune -f || true
-          docker image prune -af || true
-          docker builder prune -af || true
+          # Shared runner: touch only CMS images (never global prunes). Keep the one the container uses.
+          keep=$(docker inspect -f '{{.Image}}' motmaina-cms-stg 2>/dev/null || true)
+          docker images --no-trunc -q --filter "reference=ghcr.io/${{ github.repository_owner }}/cms" --filter "reference=ghcr.io/${{ github.repository_owner }}/cms@*" \
+            | sort -u | grep -vxF "${keep:-none}" | xargs -r docker rmi -f || true
 
   reload-nginx:
     needs: deploy
