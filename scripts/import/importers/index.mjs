@@ -1,7 +1,14 @@
-// Import order (plan §5): site -> categories -> publisher -> ... M4.4 appends its importers here, in plan order.
+// Import order (plan §5): site -> categories -> publisher -> book -> library-program -> library-episode -> blog, news-item, page, banner, album, achievement, about -> ui-string.
 // An importer is { name, sites?: ['motmaina','dr_tariq'] (default both), run(ctx) }, ctx = see run.mjs.
 import site from './site.mjs';
 import categories from './categories.mjs';
 import publisher from './publisher.mjs';
+import book from './book.mjs';
+import library from './library.mjs';
+import posts from './posts.mjs';
+import page from './page.mjs';
+import banner from './banner.mjs';
+import misc from './misc.mjs';
+import uiString from './ui-string.mjs';
 
-export default [site, ...categories, publisher];
+export default [site, ...categories, publisher, book, ...library, ...posts, page, banner, ...misc, uiString];

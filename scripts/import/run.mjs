@@ -59,6 +59,7 @@ try {
   console.table(report.rows);
   console.log(JSON.stringify(report.rows));
   if (report.missing.length) console.log('MISSING FILES', JSON.stringify(report.missing.slice(0, 50)), report.missing.length > 50 ? `... ${report.missing.length} total` : '');
+  if (report.lossy.length) console.log('LOSSY / SKIPPED VALUES', report.lossy.length, JSON.stringify(report.lossy));
   if (Object.keys(report.tags).length) console.log('UNKNOWN TAGS', JSON.stringify(report.tags));
   await legacy.close();
   await app.destroy();

@@ -1,5 +1,6 @@
 // Shared pieces of the import runner (cms M4.2): report, read-only legacy source, idempotent upsert.
 import mysql from 'mysql2/promise';
+import { rewriteHtml } from './html.mjs';
 
 export const SITES = {
   motmaina: { code: 'motmaina', legacyField: 'legacy_motmaina_id', urlEnv: 'LEGACY_MTM_DATABASE_URL' },
@@ -18,6 +19,7 @@ export function makeReport() {
     rows,
     missing: [], // html.mjs: { site, table, legacy_id, src } per file that could not be fetched
     tags: {}, //    html.mjs: '<site>.<table>' -> { unknownTag: count }
+    lossy: [], //    M4.4: { site, table, legacy_id, field, value, reason } for values that could not be imported faithfully
     row(site, table) {
       return (rows[`${site}.${table}`] ??= Object.fromEntries(COUNTERS.map((c) => [c, 0])));
     },
@@ -59,6 +61,25 @@ export function makeLegacy() {
 export const blank = (v) => v === null || v === undefined || String(v).trim() === '';
 export const text = (v) => (blank(v) ? undefined : String(v).trim());
 
+/** Rich text counts as empty when only tags / &nbsp; / whitespace remain. */
+export const richBlank = (v) => blank(v) || String(v).replace(/<[^>]*>|&nbsp;/gi, '').trim() === '';
+/** Rich-text field: empty -> null, otherwise the HTML after image extraction (cms M4.3). */
+export const rich = (ctx, v, opts) => (richBlank(v) ? null : rewriteHtml(ctx, String(v), opts));
+/** Legacy TIMESTAMP -> Date (undefined when null/zero). */
+export const dateOf = (v) => (v instanceof Date && !Number.isNaN(+v) && +v > 0 ? v : undefined);
+/** public_id rule (plan §4): motmaina = legacy id, dr_tariq = 100000 + legacy id. */
+export const publicId = (ctx, legacyId) => (ctx.site.code === 'motmaina' ? legacyId : 100000 + legacyId);
+
+/** legacy id -> documentId of every imported document of `uid` for the current site (for relations). */
+export async function idMap(ctx, uid) {
+  const { site, strapi } = ctx;
+  const rows = await strapi.documents(uid).findMany({
+    locale: 'ar', status: 'draft', fields: ['documentId', site.legacyField], limit: 100000,
+    filters: { sites: { documentId: site.documentId } },
+  });
+  return new Map(rows.map((r) => [r[site.legacyField], r.documentId]));
+}
+
 /** `*_en` all blank -> no en locale row (plan §4). */
 export const hasEn = (...values) => values.some((v) => !blank(v));
 
@@ -68,25 +89,28 @@ export const hasEn = (...values) => values.some((v) => !blank(v));
  *   ar, en : localized fields per locale (en omitted/null -> no en row)
  *   shared : fields written on every locale row (relations are NOT copied between locales by Strapi, M3.4 note)
  *   published : true -> published, false -> draft (only for draftAndPublish types)
+ *   date : legacy TimeStamp/Date kept as `createdAt` (Document Service ignores `publishedAt` in data and stamps "now"; see README)
+ *   match : extra lookup filters instead of `legacyField = legacyId` (e.g. { code } for rows without a legacy id, { placement })
  * Returns the ar document, or null when skipped. Counts into the report row.
  */
-export async function upsert(ctx, table, { uid, legacyId, ar, en = null, shared = {}, published = true }) {
+export async function upsert(ctx, table, { uid, legacyId, ar, en = null, shared = {}, published = true, date, match }) {
   const { strapi, site, report } = ctx;
   const row = report.row(site.code, table);
   const docs = strapi.documents(uid);
   const dp = strapi.contentType(uid).options?.draftAndPublish;
   // draft rows always exist, published rows do not for drafts -> look up the draft or a draft-only document is duplicated
   const status = dp ? { status: 'draft' } : {};
-  const withSite = { ...shared, [site.legacyField]: legacyId, sites: [site.documentId] };
+  const withSite = { ...shared, ...(legacyId != null && { [site.legacyField]: legacyId }), sites: [site.documentId], ...(date && { createdAt: date }) };
 
   const found = await docs.findFirst({
     locale: 'ar',
     ...status,
-    filters: { [site.legacyField]: legacyId, sites: { documentId: site.documentId } },
+    filters: { ...(match ?? { [site.legacyField]: legacyId }), sites: { documentId: site.documentId } },
   });
   const write = dp ? { status: published ? 'published' : 'draft' } : {};
 
   let documentId;
+  try {
   if (found) {
     documentId = found.documentId;
     await docs.update({ documentId, locale: 'ar', ...write, data: { ...withSite, ...ar } });
@@ -98,5 +122,10 @@ export async function upsert(ctx, table, { uid, legacyId, ar, en = null, shared 
   }
   // update() creates the en row when missing; target site must already have an en row (ensureSiteLocales)
   if (en) await docs.update({ documentId, locale: 'en', ...write, data: { ...withSite, ...en } });
+  } catch (e) {
+    // say which legacy row failed (Strapi's message only names the rule)
+    e.message = `${site.code}.${table} legacy id ${legacyId ?? JSON.stringify(match)}: ${e.message} ${JSON.stringify(e.details?.errors ?? '')}`;
+    throw e;
+  }
   return { documentId };
 }
