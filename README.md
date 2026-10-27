@@ -77,7 +77,7 @@ DATABASE_HOST=127.0.0.1 DATABASE_PORT=3311 DATABASE_NAME=cms DATABASE_USERNAME=c
 
 Push to `master` (or run **Deploy CMS Staging** manually) builds `ghcr.io/<owner>/cms` on `[self-hosted, motmaina-Mac-mini]`, then on runner `motmaina-stg-v2` renders `.env` from `.env.staging` with `envsubst` (fails closed on missing required keys), starts `docker/docker-compose.staging.yml` (container `motmaina-cms-stg`, `127.0.0.1:${CMS_HOST_PORT:-1337}`), waits for `/_health` (204), deletes `.env`, and installs the nginx conf. Same pattern as the backend `stg-deployment.yml`. No volumes: DB is external, uploads go to OSS.
 
-### GitHub environment `staging`: secrets
+### GitHub environment `stg`: secrets
 
 `APP_KEYS`, `API_TOKEN_SALT`, `ADMIN_JWT_SECRET`, `TRANSFER_TOKEN_SALT`, `JWT_SECRET`, `ENCRYPTION_KEY` (generate each with `openssl rand -base64 32`; `APP_KEYS` = 4 values joined by commas, never reuse dev/prod values),
 `DATABASE_HOST`, `DATABASE_NAME`, `DATABASE_USERNAME`, `DATABASE_PASSWORD` (`DATABASE_PORT` optional secret, default 3306),
@@ -86,7 +86,7 @@ Push to `master` (or run **Deploy CMS Staging** manually) builds `ghcr.io/<owner
 `STRAPI_ADMIN_EMAIL`, `STRAPI_ADMIN_PASSWORD` (only for the first-admin step),
 `LEGACY_MTM_DATABASE_URL`, `LEGACY_DRT_DATABASE_URL` (migration only, `mysql://user:pass@host:3306/db`, read-only user).
 
-### GitHub environment `staging`: variables
+### GitHub environment `stg`: variables
 
 Required: `UPLOAD_S3_ENDPOINT`, `UPLOAD_CDN_URL`, `PUBLIC_URL` (e.g. `https://cms-stg.motmaina.com`), `ADMIN_URL` (e.g. `https://cms-stg.motmaina.com/admin`).
 Optional: `CMS_HOST_PORT` (default 1337; set it if the host already uses 1337), `DATABASE_SSL` (`true` for TiDB Cloud), `DATABASE_POOL_MIN`/`DATABASE_POOL_MAX`, `UPLOAD_S3_REGION`, `UPLOAD_S3_FORCE_PATH_STYLE`, `UPLOAD_ROOT_PATH` (default `cms`), `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_FROM`, `SMTP_REPLY_TO` (empty `SMTP_HOST` = no mail, deploy warns), `LEGACY_MTM_FILES_BASE_URL`, `LEGACY_DRT_FILES_BASE_URL` (migration only).

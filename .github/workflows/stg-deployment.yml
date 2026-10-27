@@ -21,7 +21,7 @@ jobs:
       contents: read
       packages: write
     runs-on: ubuntu-latest
-    environment: staging
+    environment: stg
     outputs:
       image: ${{ steps.set-output.outputs.image }}
     steps:
@@ -92,7 +92,7 @@ jobs:
       packages: read
     runs-on: motmaina-stg-v2
     needs: build-and-push
-    environment: staging
+    environment: stg
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

@@ -23,7 +23,7 @@ jobs:
   migrate:
     timeout-minutes: 120
     runs-on: motmaina-stg-v2
-    environment: staging
+    environment: stg
     steps:
       - name: Run import in the staging container
         env:
