@@ -12,8 +12,9 @@ const FOLDER = 'plugin::upload.folder';
 const KNOWN_TAGS = new Set(('p br strong b em i u s strike del ins span div a img figure figcaption table thead tbody tfoot tr td th caption colgroup col ' +
   'ul ol li h1 h2 h3 h4 h5 h6 blockquote hr iframe sub sup pre code small mark center font abbr cite q dl dt dd').split(' '));
 
-const IMG = /<img\b(?:"[^"]*"|'[^']*'|[^>"'])*>/gi;
-const SRC = /(?<![\w:-])src\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
+// Comments are matched too so that an <img> inside one is skipped (browsers treat an unclosed comment as running to the end).
+const IMG = /<!--[\s\S]*?(?:-->|$)|<img\b(?:"[^"]*"|'[^']*'|[^>"'])*>/gi;
+const SRC = /(?<![\w:-])src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i;
 const DATA = /^data:(image\/[\w.+-]+);base64,(.*)$/is;
 const EXT = { 'image/jpeg': 'jpg', 'image/svg+xml': 'svg', 'image/x-icon': 'ico' };
 const extOf = (mime) => EXT[mime] ?? mime.split('/')[1].replace(/\W.*/, '');
@@ -116,8 +117,9 @@ export async function rewriteHtml(ctx, html, { table, folder, legacyId }) {
   let last = 0;
   for (const m of html.matchAll(IMG)) {
     const tag = m[0];
+    if (tag.startsWith('<!--')) continue;
     const sm = SRC.exec(tag);
-    const src = sm && (sm[1] ?? sm[2]);
+    const src = sm && (sm[1] ?? sm[2] ?? sm[3]);
     if (!src) continue;
     let file; // { buffer, mime }
     const d = DATA.exec(src.trim());

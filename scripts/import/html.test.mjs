@@ -65,3 +65,19 @@ test('truncated base64 img at the end is dropped and counted', async () => {
   assert.equal(out, '<p>a</p>');
   assert.equal(ctx.report.row('motmaina', 'news').missing_files, 1);
 });
+
+test('unquoted src is rewritten (base64 and legacy file)', async () => {
+  const { ctx, files } = fake();
+  const out = await rewriteHtml({ ...ctx, fetchFile: async () => ({ buffer: PNG, mime: 'image/png' }) }, `<img class=a src=${b64(PNG)} width=5><img src=content/a.png>`, { table: 'news', folder: 'blog', legacyId: 3 });
+  assert.equal(out, `<img class=a src=${files[0].url} width=5><img src=${files[0].url}>`);
+  assert.equal(ctx.report.row('motmaina', 'news').rewritten_images, 2);
+});
+
+test('<img> inside HTML comments is ignored, bytes preserved', async () => {
+  const { ctx, files } = fake();
+  const html = `<p>a</p><!-- <img src="content/a.jpg"> <img src="${b64(PNG)}"> --><img src="${b64(PNG)}"><!-- <img src="${b64(PNG)}">`;
+  const out = await rewriteHtml(ctx, html, { table: 'news', folder: 'blog', legacyId: 4 });
+  assert.equal(out, `<p>a</p><!-- <img src="content/a.jpg"> <img src="${b64(PNG)}"> --><img src="${files[0].url}"><!-- <img src="${b64(PNG)}">`);
+  const r = ctx.report.row('motmaina', 'news');
+  assert.deepEqual([r.missing_files, r.rewritten_images], [0, 1]);
+});
