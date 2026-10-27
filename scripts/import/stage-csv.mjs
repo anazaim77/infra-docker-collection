@@ -10,9 +10,16 @@ const SECRET_COLS = {
   website_settings: ['SMTP_Email', 'SMTP_Password', 'SMS_Details', 'app_api_token', 'Google_tag', 'GTag_manager'],
 };
 
+// Plan §4 tables only. Any other CSV in the dir is skipped (e.g. website_slider_categories, counting_categories: not migrated).
+const COMMON = ['website_settings', 'website_contacts', 'news', 'news_categories', 'articles', 'articles_categories', 'library', 'library_categories', 'custome_pages', 'website_slider'];
+const ALLOW = {
+  mtm: [...COMMON, 'custome_pages_categories'],
+  drt: [...COMMON, 'aboutus', 'albums', 'counting', 'library_lessons', 'localization', 'services', 'services_bookstore', 'services_categories', 'clients'],
+};
+
 const [site, dir, ddlFile] = process.argv.slice(2);
 const url = { mtm: process.env.LEGACY_MTM_DATABASE_URL, drt: process.env.LEGACY_DRT_DATABASE_URL }[site];
-if (!url || !dir || !ddlFile) {
+if (!ALLOW[site] || !url || !dir || !ddlFile) {
   console.error('usage: stage-csv.mjs <mtm|drt> <csv-dir> <ddl.sql> (needs LEGACY_<SITE>_DATABASE_URL)');
   process.exit(1);
 }
@@ -48,6 +55,7 @@ console.log(`target db: ${db}`);
 
 for (const f of files) {
   const table = f.replace(/^.*?EXPORT_CSV_\d+_\d+_/, '').replace(/_\d+\.csv$/, '');
+  if (!ALLOW[site].includes(table)) { console.log(`${table}\tskipped (not in the plan §4 allowlist)`); continue; }
   const m = ddl.match(new RegExp('CREATE TABLE `' + table + '` \\([\\s\\S]*?\\n\\)[^;]*;'));
   if (!m) { console.error(`no DDL for table ${table}`); process.exit(1); }
   await conn.query(`DROP TABLE IF EXISTS \`${table}\``);
