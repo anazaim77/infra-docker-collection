@@ -81,3 +81,30 @@ test('<img> inside HTML comments is ignored, bytes preserved', async () => {
   const r = ctx.report.row('motmaina', 'news');
   assert.deepEqual([r.missing_files, r.rewritten_images], [0, 1]);
 });
+
+const rw = async (html, fetchFile = async () => null) => {
+  const { ctx, files } = fake();
+  const out = await rewriteHtml({ ...ctx, fetchFile }, html, { table: 'news', folder: 'blog', legacyId: 5 });
+  return { out, files, r: ctx.report.row('motmaina', 'news') };
+};
+
+test('<img> text inside <script> and inside another tag attribute is ignored', async () => {
+  const html = `<script>const x = '<img src="content/a.jpg">';</script><p title='<img src="content/a.jpg">'>ok</p><p title="<img src=${b64(PNG)}>">x</p>`;
+  const { out, files, r } = await rw(html, async () => { throw new Error('must not fetch'); });
+  assert.equal(out, html);
+  assert.equal(files.length, 0);
+  assert.equal(r.missing_files + r.rewritten_images, 0);
+});
+
+test('truncated tail only counts for a real <img> outside comment and script', async () => {
+  for (const html of ['<p>keep</p><!-- <img src="data:image/png;base64,aGVsbG8="', '<script>x="<img src=\'data:image/png;base64,aGVsbG8=" </script', '<p>k</p><!-- <img src="data:image/png;base64,aGVsbG8="-->']) {
+    const { out, r } = await rw(html);
+    assert.equal(out, html);
+    assert.equal(r.missing_files, 0);
+  }
+  for (const tail of ['<img src="data:image/png;base64,aGVs', "<img src='data:image/png;base64,aGVs", '<img src=data:image/png;base64,aGVs', '<img class="a" src="data:image/png;base64,aGVs" wid']) {
+    const { out, r } = await rw(`<p>keep</p>${tail}`);
+    assert.equal(out, '<p>keep</p>');
+    assert.equal(r.missing_files, 1);
+  }
+});

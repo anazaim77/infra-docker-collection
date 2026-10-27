@@ -1,6 +1,7 @@
 // HTML transform for every rich-text field (cms M4.3): inline base64 / legacy-host <img> -> Media Library files.
 // rewriteHtml(ctx, html, { table, folder, legacyId }) -> new html. Only the `src` value of an <img> changes; the rest of the HTML is byte-identical.
 import { createHash } from 'node:crypto';
+import { Parser } from 'htmlparser2';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -12,8 +13,6 @@ const FOLDER = 'plugin::upload.folder';
 const KNOWN_TAGS = new Set(('p br strong b em i u s strike del ins span div a img figure figcaption table thead tbody tfoot tr td th caption colgroup col ' +
   'ul ol li h1 h2 h3 h4 h5 h6 blockquote hr iframe sub sup pre code small mark center font abbr cite q dl dt dd').split(' '));
 
-// Comments are matched too so that an <img> inside one is skipped (browsers treat an unclosed comment as running to the end).
-const IMG = /<!--[\s\S]*?(?:-->|$)|<img\b(?:"[^"]*"|'[^']*'|[^>"'])*>/gi;
 const SRC = /(?<![\w:-])src\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i;
 const DATA = /^data:(image\/[\w.+-]+);base64,(.*)$/is;
 const EXT = { 'image/jpeg': 'jpg', 'image/svg+xml': 'svg', 'image/x-icon': 'ico' };
@@ -144,11 +143,25 @@ export async function rewriteHtml(ctx, html, { table, folder, legacyId }) {
   const row = report.row(site.code, table);
   const fetchFile = ctx.fetchFile ?? fetchLegacyFile;
   scanTags(html, row, report, site.code, table);
+  // Real <img> elements come from a tokenizer (comments, <script> bodies and other tags' attribute text are never tags). Offsets: [start, end] of the tag text.
+  // The sentinel closes an unterminated quote/tag at EOF, so a truncated <img> still surfaces, with end >= html.length.
+  const imgs = [];
+  const parser = new Parser({ onopentag(name) { if (name === 'img') imgs.push([parser.startIndex, parser.endIndex]); } });
+  parser.end(html + `"'>`);
   let out = '';
   let last = 0;
-  for (const m of html.matchAll(IMG)) {
-    const tag = m[0];
-    if (tag.startsWith('<!--')) continue;
+  for (const [start, end] of imgs) {
+    const tag = html.slice(start, end + 1);
+    if (end >= html.length) {
+      // Legacy TEXT columns were cut at 64 KB: an <img> whose base64 is truncated has no closing '>' and cannot be recovered. Drop the fragment, count it as missing.
+      if (/data:image/i.test(tag)) {
+        out += html.slice(last, start);
+        last = html.length;
+        row.missing_files++;
+        (report.missing ??= []).push({ site: site.code, table, legacy_id: legacyId, src: 'data:image (truncated in legacy, dropped)' });
+      }
+      continue;
+    }
     const sm = SRC.exec(tag);
     const src = sm && (sm[1] ?? sm[2] ?? sm[3]);
     if (!src) continue;
@@ -169,17 +182,10 @@ export async function rewriteHtml(ctx, html, { table, folder, legacyId }) {
     const { url, created } = await uploadOnce(ctx, file.buffer, file.mime, folder);
     if (created) row.uploaded_files++;
     row.rewritten_images++;
-    const at = m.index + sm.index + sm[0].indexOf(src);
+    const at = start + sm.index + sm[0].indexOf(src);
     out += html.slice(last, at) + url;
     last = at + src.length;
   }
   out += html.slice(last);
-  // Legacy TEXT columns were cut at 64 KB: an <img> whose base64 is truncated has no closing '>' and cannot be recovered. Drop the fragment, count it as missing.
-  const cut = /<img\b[^>]*$/i.exec(out);
-  if (cut && /data:image/i.test(cut[0])) {
-    out = out.slice(0, cut.index);
-    row.missing_files++;
-    (report.missing ??= []).push({ site: site.code, table, legacy_id: legacyId, src: 'data:image (truncated in legacy, dropped)' });
-  }
   return out;
 }
