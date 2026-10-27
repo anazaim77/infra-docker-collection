@@ -9,13 +9,15 @@ export const SITES = {
 // Never selectable from the source (plan §1). Backs up the "explicit column list" rule.
 const SECRET_COLS = ['SMTP_Email', 'SMTP_Password', 'SMS_Details', 'app_api_token', 'Google_tag', 'GTag_manager'];
 
-const COUNTERS = ['source_rows', 'created', 'updated', 'skipped', 'missing_files', 'rewritten_images', 'unknown_html_tags'];
+const COUNTERS = ['source_rows', 'created', 'updated', 'skipped', 'missing_files', 'rewritten_images', 'uploaded_files', 'unknown_html_tags'];
 
 /** Report: one row of counters per `<site>.<legacy table>`. Importers do `report.row(site, table).created++`. */
 export function makeReport() {
   const rows = {};
   return {
     rows,
+    missing: [], // html.mjs: { site, table, legacy_id, src } per file that could not be fetched
+    tags: {}, //    html.mjs: '<site>.<table>' -> { unknownTag: count }
     row(site, table) {
       return (rows[`${site}.${table}`] ??= Object.fromEntries(COUNTERS.map((c) => [c, 0])));
     },

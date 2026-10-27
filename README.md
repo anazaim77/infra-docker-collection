@@ -66,6 +66,8 @@ DATABASE_HOST=127.0.0.1 DATABASE_PORT=3311 DATABASE_NAME=cms DATABASE_USERNAME=c
 
 - Prints a per-table report (`<site>.<legacy table>`: source_rows, created, updated, skipped, missing_files, rewritten_images, unknown_html_tags). Re-running only updates.
 - Structure: `run.mjs` (boot + loop), `lib.mjs` (report, read-only source, `upsert`), `importers/*.mjs` registered in `importers/index.mjs` in plan order. New importer = `{ name, sites?, run(ctx) }`.
+- HTML images (cms M4.3, `scripts/import/html.mjs`): importers call `rewriteHtml(ctx, html, { table, folder, legacyId })` on every rich-text field before `upsert`. `<img src="data:image/...">` is decoded, SHA-256 hashed and uploaded once (Strapi upload service) into the Media Library folder `folder` (e.g. `blog` -> bucket prefix `cms/blog/`); only the `src` value is replaced. Dedupe key = folder + hash, stored as the file name `<sha256>.<ext>`, so a re-run uploads 0 files. Relative / legacy-host `src` are fetched from `LEGACY_MTM_FILES_BASE_URL` / `LEGACY_DRT_FILES_BASE_URL` (see `.env.example`); no base URL or a failed fetch keeps the `src` and counts `missing_files` (details in the `MISSING FILES` line of the report). Extra counters: `uploaded_files`; unknown tags per name in `UNKNOWN TAGS`. `ctx.fetchFile(site, src)` overrides the fetcher (M4.5 reuses `fetchLegacyFile`).
+- `--check-html`: dry run of the transform over legacy motmaina `news` (`Content_ar/en`), uploads images, creates no documents, fails if a `data:image` survives or an output is >= 1 MB.
 - Refuses to run when `DATABASE_SSL` is on (remote DB) unless `--allow-remote`.
 
 ## Run without Docker (external DB, e.g. TiDB Cloud)

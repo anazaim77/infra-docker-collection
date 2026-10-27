@@ -1,8 +1,9 @@
 // Import runner (cms M4.2): legacy MySQL -> Strapi Document Service. Run from the cms repo root.
-// Usage: node --env-file=.env scripts/import/run.mjs [--only site,blog-category] [--site motmaina|dr_tariq]
+// Usage: node --env-file=.env scripts/import/run.mjs [--only site,blog-category] [--site motmaina|dr_tariq] [--check-html]
 // Target Strapi DB = DATABASE_* env (override them for local runs, see README). Source = LEGACY_*_DATABASE_URL, read-only.
 import { createRequire } from 'node:module';
-import importers from './importers/index.mjs';
+import all from './importers/index.mjs';
+import htmlCheck from './importers/html-check.mjs';
 import { SITES, makeLegacy, makeReport } from './lib.mjs';
 
 // CJS entry on purpose: the ESM build of @strapi/strapi fails to load its lodash import under plain node
@@ -12,6 +13,8 @@ const arg = (name) => {
   const i = process.argv.indexOf(`--${name}`);
   return i > -1 ? process.argv[i + 1] : undefined;
 };
+// --check-html: dry run of the HTML transform over legacy rich text (uploads images, creates no documents)
+const importers = process.argv.includes('--check-html') ? [htmlCheck] : all;
 const only = arg('only')?.split(',');
 const onlySite = arg('site');
 if (onlySite && !SITES[onlySite]) throw new Error(`--site must be one of ${Object.keys(SITES).join(', ')}`);
@@ -55,6 +58,8 @@ try {
   console.log('\nREPORT');
   console.table(report.rows);
   console.log(JSON.stringify(report.rows));
+  if (report.missing.length) console.log('MISSING FILES', JSON.stringify(report.missing.slice(0, 50)), report.missing.length > 50 ? `... ${report.missing.length} total` : '');
+  if (Object.keys(report.tags).length) console.log('UNKNOWN TAGS', JSON.stringify(report.tags));
   await legacy.close();
   await app.destroy();
 }
