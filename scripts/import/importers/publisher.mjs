@@ -20,7 +20,6 @@ export default {
         legacyId: x.Client_ID,
         ar: { name: x.Title_ar.trim() },
         shared: { url: text(x.Client_Link), sort_order: x.Order_In_List ?? 0 },
-        published: x.Status === 1,
       });
     }
   },

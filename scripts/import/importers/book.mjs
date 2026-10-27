@@ -25,7 +25,6 @@ export default {
         legacyId: x.Service_ID,
         ar: { title: x.Title_ar.trim(), description: await rich(ctx, x.Content_ar, { table: 'services', folder: 'books', legacyId: x.Service_ID }) },
         shared: { buy_url: text(x.Link), publishers, sort_order: x.Order_In_List ?? 0 },
-        published: x.Status === 1,
         date: dateOf(x.Date),
       });
     }

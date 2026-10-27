@@ -10,7 +10,7 @@ export const SITES = {
 // Never selectable from the source (plan §1). Backs up the "explicit column list" rule.
 const SECRET_COLS = ['SMTP_Email', 'SMTP_Password', 'SMS_Details', 'app_api_token', 'Google_tag', 'GTag_manager'];
 
-const COUNTERS = ['source_rows', 'created', 'updated', 'skipped', 'missing_files', 'rewritten_images', 'uploaded_files', 'unknown_html_tags'];
+const COUNTERS = ['source_rows', 'created', 'updated', 'skipped', 'missing_files', 'rewritten_images', 'uploaded_files', 'unknown_html_tags', 'unpublished', 'removed_locales'];
 
 /** Report: one row of counters per `<site>.<legacy table>`. Importers do `report.row(site, table).created++`. */
 export function makeReport() {
@@ -88,12 +88,14 @@ export const hasEn = (...values) => values.some((v) => !blank(v));
  * Lookup: `legacyField = legacyId` AND `sites` contains `site`. Found -> update, else create.
  *   ar, en : localized fields per locale (en omitted/null -> no en row)
  *   shared : fields written on every locale row (relations are NOT copied between locales by Strapi, M3.4 note)
- *   published : true -> published, false -> draft (only for draftAndPublish types)
  *   date : legacy TimeStamp/Date kept as `createdAt` (Document Service ignores `publishedAt` in data and stamps "now"; see README)
  *   match : extra lookup filters instead of `legacyField = legacyId` (e.g. { code } for rows without a legacy id, { placement })
+ *
+ * The importer never publishes (cms M3.8: editors publish by hand). Every write is a draft; a re-import also unpublishes a document
+ * that is published (all locales) and removes an `en` row whose source translation became empty (Document Service only).
  * Returns the ar document, or null when skipped. Counts into the report row.
  */
-export async function upsert(ctx, table, { uid, legacyId, ar, en = null, shared = {}, published = true, date, match }) {
+export async function upsert(ctx, table, { uid, legacyId, ar, en = null, shared = {}, date, match }) {
   const { strapi, site, report } = ctx;
   const row = report.row(site.code, table);
   const docs = strapi.documents(uid);
@@ -107,7 +109,7 @@ export async function upsert(ctx, table, { uid, legacyId, ar, en = null, shared 
     ...status,
     filters: { ...(match ?? { [site.legacyField]: legacyId }), sites: { documentId: site.documentId } },
   });
-  const write = dp ? { status: published ? 'published' : 'draft' } : {};
+  const write = dp ? { status: 'draft' } : {};
 
   let documentId;
   try {
@@ -122,6 +124,14 @@ export async function upsert(ctx, table, { uid, legacyId, ar, en = null, shared 
   }
   // update() creates the en row when missing; target site must already have an en row (ensureSiteLocales)
   if (en) await docs.update({ documentId, locale: 'en', ...write, data: { ...withSite, ...en } });
+  else if (found && (await docs.findFirst({ locale: 'en', ...status, filters: { documentId } }))) {
+    await docs.delete({ documentId, locale: 'en' }); // draft + published row of the stale locale
+    row.removed_locales++;
+  }
+  if (dp && found && (await strapi.db.query(uid).count({ where: { documentId, publishedAt: { $notNull: true } } }))) {
+    await docs.unpublish({ documentId, locale: '*' });
+    row.unpublished++;
+  }
   } catch (e) {
     // say which legacy row failed (Strapi's message only names the rule)
     e.message = `${site.code}.${table} legacy id ${legacyId ?? JSON.stringify(match)}: ${e.message} ${JSON.stringify(e.details?.errors ?? '')}`;

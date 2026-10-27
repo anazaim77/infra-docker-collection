@@ -38,7 +38,6 @@ export default {
         ar: { title: x.title_ar.trim(), brief: text(x.brief_ar), content: await rich(ctx, x.content_ar, o(x.id)), sections: await sections('ar') },
         en: withEn ? { title: text(x.title_en) ?? x.title_ar.trim(), brief: text(x.brief_en), content: await rich(ctx, x.content_en, o(x.id)), sections: sectionsEn } : null,
         shared: { code: text(x.code) ?? null, public_id: publicId(ctx, x.id), sort_order: 0 },
-        published: x.status === 1,
         date: dateOf(x.created_at),
       });
     }

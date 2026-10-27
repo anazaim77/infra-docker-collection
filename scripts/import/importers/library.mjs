@@ -21,7 +21,6 @@ const program = {
         ar: { title: x.Title_ar.trim(), description: await rich(ctx, x.Content_ar, o) },
         en: hasEn(x.Title_en) || !richBlank(x.Content_en) ? { title: text(x.Title_en) ?? x.Title_ar.trim(), description: await rich(ctx, x.Content_en, o) } : null,
         shared: { public_id: publicId(ctx, x.ID), author: text(x.Author), category: category ?? null, sort_order: x.Order_In_List ?? 0 },
-        published: x.Status === 1,
         date: dateOf(x.TimeStamp),
       });
     }
@@ -48,7 +47,6 @@ const episode = {
         ar: { title: x.Name_ar.trim(), description: text(x.Description_ar) },
         en: hasEn(x.Name_en, x.Description_en) ? { title: text(x.Name_en) ?? x.Name_ar.trim(), description: text(x.Description_en) } : null,
         shared: { video_url: text(x.Video_URL), program: program ?? null, sort_order: x.Order_In_List ?? 0 },
-        published: x.Status === 1,
         date: dateOf(x.Created_at),
       });
     }

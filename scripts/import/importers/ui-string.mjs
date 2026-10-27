@@ -24,7 +24,6 @@ export default {
         ar: { value: x.String_ar.trim() },
         en: !blank(x.String_en) ? { value: x.String_en.trim() } : null,
         shared: { key, sort_order: 0 },
-        published: true, // no Status column
         date: dateOf(x.Created_at),
       });
     }

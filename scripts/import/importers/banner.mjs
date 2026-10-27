@@ -28,7 +28,6 @@ export default {
           ar: { title, subtitle: text(x.SubTitle_ar), caption: text(x.Slide_Caption_ar) },
           en: hasEn(x.Title_en, x.SubTitle_en, x.Slide_Caption_en) ? { title: text(x.Title_en) ?? title, subtitle: text(x.SubTitle_en), caption: text(x.Slide_Caption_en) } : null,
           shared: { placement, link_url: text(x.Target_Link), sort_order: x.Order_In_List ?? 0 },
-          published: x.Status === 1,
           date: dateOf(x.Date),
         });
       }

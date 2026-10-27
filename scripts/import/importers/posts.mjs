@@ -48,7 +48,6 @@ const make = ({ name, table, uid, id, catUid, folder, sites }) => ({
           category: category ?? null,
           sort_order: x.Order_In_List ?? 0,
         },
-        published: x.Status === 1,
         date: dateOf(x.TimeStamp),
       });
     }

@@ -18,7 +18,6 @@ const album = {
         ar: { title: x.Title_ar.trim(), subtitle: text(x.Subtitle_ar), description: text(x.Content_ar) },
         en: hasEn(x.Title_en, x.Subtitle_en, x.Content_en) ? { title: text(x.Title_en) ?? x.Title_ar.trim(), subtitle: text(x.Subtitle_en), description: text(x.Content_en) } : null,
         shared: { sort_order: x.Order_In_List ?? 0 },
-        published: x.Status === 1,
         date: dateOf(x.Date),
       });
     }
@@ -46,7 +45,6 @@ const achievement = {
         legacyId: x.ID,
         ar: { title: x.Title_ar.trim() },
         shared: { year, sort_order: 0 },
-        published: x.Status === 1,
         date: dateOf(x.created_at),
       });
     }
@@ -72,7 +70,6 @@ const about = {
         ar: await loc('ar'),
         en: Object.values(en).some(Boolean) ? en : null,
         shared: { sort_order: 0 },
-        published: true, // no Status column: always visible on the legacy site
         date: dateOf(x.Date),
       });
     }
