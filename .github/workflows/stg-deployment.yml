@@ -189,6 +189,10 @@ jobs:
             sleep 3
           done
           echo "::error::Service did not become healthy"
+          docker ps -a --filter name=motmaina-cms-stg --format 'status: {{.Status}}' || true
+          docker inspect -f 'state={{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} restarts={{.RestartCount}}' motmaina-cms-stg || true
+          # TCP reach to the DB from inside the container (a hang with no Strapi logs is usually a blocked DB port)
+          docker exec motmaina-cms-stg node -e "const n=require('net');const s=n.connect({host:process.env.DATABASE_HOST,port:+process.env.DATABASE_PORT,timeout:5000});s.on('connect',()=>{console.log('db tcp ok');s.destroy()});s.on('timeout',()=>{console.log('db tcp TIMEOUT');s.destroy()});s.on('error',e=>console.log('db tcp error',e.code))" || true
           docker logs --tail 100 motmaina-cms-stg || true
           exit 1
 
