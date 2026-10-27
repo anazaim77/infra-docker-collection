@@ -38,6 +38,23 @@ Notes:
 - `docker/mysql-init/*.sql` runs only when the MySQL volume is first created: it adds empty `legacy_drt` and `legacy_mtm` schemas for the content import (cms M4.1).
 - Uploads are stored in the `uploads` volume until the `UPLOAD_S3_*` keys are filled (cms M2.2); objects are public-read under `<bucket>/cms/`.
 
+## Legacy staging DBs (import development, cms M4)
+
+Local-only MySQL with the legacy schema, filled from the CSV exports, for building the importer (cms M4.2+). The real migration reads the live legacy DBs through the same two env URLs.
+
+```bash
+MYSQL_HOST_PORT=3311 docker compose -p cms-import up -d mysql     # isolated project, mysql only; never `down -v` outside -p cms-import
+# in .env (see .env.example):
+# LEGACY_MTM_DATABASE_URL=mysql://root:<LOCAL_DB_PASSWORD>@127.0.0.1:3311/legacy_mtm
+# LEGACY_DRT_DATABASE_URL=mysql://root:<LOCAL_DB_PASSWORD>@127.0.0.1:3311/legacy_drt
+node --env-file=.env scripts/import/stage-csv.mjs mtm <motmaina-csv-dir> <DDL_motmaina_web.sql>
+node --env-file=.env scripts/import/stage-csv.mjs drt <dr_tariq-csv-dir> <DDL_dr_tariq.sql>
+```
+
+- Drops and recreates each table found as a CSV from the legacy DDL, loads it, prints per-table CSV record vs DB row counts (non-zero exit on mismatch). Re-runnable.
+- `website_settings` credential columns (`SMTP_Email`, `SMTP_Password`, `SMS_Details`, `app_api_token`, `Google_tag`, `GTag_manager`) are never loaded (NULL, or empty when NOT NULL).
+- The `cms` database in the same container is reserved for the import target (a Strapi pointed at it). CSVs and DDL stay outside the repo.
+
 ## Run without Docker (external DB, e.g. TiDB Cloud)
 
 Requires Node 22 (`.nvmrc`; Strapi supports 20-24) and a MySQL-compatible database with a `cms` database (`utf8mb4_unicode_ci`).
