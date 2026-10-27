@@ -55,6 +55,19 @@ node --env-file=.env scripts/import/stage-csv.mjs drt <dr_tariq-csv-dir> <DDL_dr
 - `website_settings` credential columns (`SMTP_Email`, `SMTP_Password`, `SMS_Details`, `app_api_token`, `Google_tag`, `GTag_manager`) are never loaded (NULL, or empty when NOT NULL).
 - The `cms` database in the same container is reserved for the import target (a Strapi pointed at it). CSVs and DDL stay outside the repo.
 
+## Import runner (cms M4.2+)
+
+Legacy MySQL (read-only, `LEGACY_*_DATABASE_URL`) -> Strapi, writes only through `strapi.documents()`. Run from the repo root; point the Strapi side at the import target by overriding `DATABASE_*` for the process (never the dev/TiDB DB):
+
+```bash
+DATABASE_HOST=127.0.0.1 DATABASE_PORT=3311 DATABASE_NAME=cms DATABASE_USERNAME=cms DATABASE_PASSWORD=<LOCAL_DB_PASSWORD> DATABASE_SSL=false \
+  node --env-file=.env scripts/import/run.mjs [--only site,blog-category,...] [--site motmaina|dr_tariq]
+```
+
+- Prints a per-table report (`<site>.<legacy table>`: source_rows, created, updated, skipped, missing_files, rewritten_images, unknown_html_tags). Re-running only updates.
+- Structure: `run.mjs` (boot + loop), `lib.mjs` (report, read-only source, `upsert`), `importers/*.mjs` registered in `importers/index.mjs` in plan order. New importer = `{ name, sites?, run(ctx) }`.
+- Refuses to run when `DATABASE_SSL` is on (remote DB) unless `--allow-remote`.
+
 ## Run without Docker (external DB, e.g. TiDB Cloud)
 
 Requires Node 22 (`.nvmrc`; Strapi supports 20-24) and a MySQL-compatible database with a `cms` database (`utf8mb4_unicode_ci`).

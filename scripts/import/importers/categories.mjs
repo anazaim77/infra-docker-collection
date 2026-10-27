@@ -1,0 +1,30 @@
+// blog-category <- news_categories, news-category <- articles_categories, library-category <- library_categories (both DBs).
+// Legacy categories have no slug: the auto-fields middleware generates it from name (same rules as backend slugify).
+import { blank, hasEn, upsert } from '../lib.mjs';
+
+const make = (name, table, uid) => ({
+  name,
+  async run(ctx) {
+    const { site, legacy, report } = ctx;
+    const rows = await legacy.select(site.code, table, ['Category_ID', 'Category_en', 'Category_ar', 'Order_In_List', 'Status'], 'ORDER BY Category_ID');
+    const r = report.row(site.code, table);
+    r.source_rows = rows.length;
+    for (const x of rows) {
+      if (blank(x.Category_ar)) { r.skipped++; continue; } // ar name is required
+      await upsert(ctx, table, {
+        uid,
+        legacyId: x.Category_ID,
+        ar: { name: x.Category_ar.trim() },
+        en: hasEn(x.Category_en) ? { name: x.Category_en.trim() } : null,
+        shared: { sort_order: x.Order_In_List ?? 0 },
+        published: x.Status === 1,
+      });
+    }
+  },
+});
+
+export default [
+  make('blog-category', 'news_categories', 'api::blog-category.blog-category'),
+  make('news-category', 'articles_categories', 'api::news-category.news-category'),
+  make('library-category', 'library_categories', 'api::library-category.library-category'),
+];

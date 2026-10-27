@@ -1,0 +1,61 @@
+// Import runner (cms M4.2): legacy MySQL -> Strapi Document Service. Run from the cms repo root.
+// Usage: node --env-file=.env scripts/import/run.mjs [--only site,blog-category] [--site motmaina|dr_tariq]
+// Target Strapi DB = DATABASE_* env (override them for local runs, see README). Source = LEGACY_*_DATABASE_URL, read-only.
+import { createRequire } from 'node:module';
+import importers from './importers/index.mjs';
+import { SITES, makeLegacy, makeReport } from './lib.mjs';
+
+// CJS entry on purpose: the ESM build of @strapi/strapi fails to load its lodash import under plain node
+const { createStrapi, compileStrapi } = createRequire(import.meta.url)('@strapi/strapi');
+
+const arg = (name) => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > -1 ? process.argv[i + 1] : undefined;
+};
+const only = arg('only')?.split(',');
+const onlySite = arg('site');
+if (onlySite && !SITES[onlySite]) throw new Error(`--site must be one of ${Object.keys(SITES).join(', ')}`);
+const unknown = (only ?? []).filter((n) => !importers.some((i) => i.name === n));
+if (unknown.length) throw new Error(`unknown importer(s): ${unknown.join(', ')}. Available: ${importers.map((i) => i.name).join(', ')}`);
+
+// guard: the runner must never hit a managed/remote dev DB by accident (TiDB in .env needs TLS)
+if (/^(1|true)$/i.test(process.env.DATABASE_SSL ?? '') && !process.argv.includes('--allow-remote')) {
+  throw new Error('DATABASE_SSL is on (remote DB?). Override DATABASE_* for the target, or pass --allow-remote.');
+}
+console.log(`target: ${process.env.DATABASE_HOST}:${process.env.DATABASE_PORT}/${process.env.DATABASE_NAME}`);
+
+const app = await createStrapi(await compileStrapi()).load();
+const legacy = makeLegacy();
+const report = makeReport();
+let failed = false;
+try {
+  // site is localized: relations to it need its row in the same locale, so give both sites an en row first
+  const siteDocs = app.documents('api::site.site');
+  const ctxSites = {};
+  for (const s of Object.values(SITES)) {
+    const ar = await siteDocs.findFirst({ locale: 'ar', filters: { code: s.code } });
+    if (!ar) throw new Error(`site ${s.code} missing (created on Strapi boot)`);
+    if (!(await siteDocs.findFirst({ locale: 'en', filters: { documentId: ar.documentId } }))) {
+      await siteDocs.update({ documentId: ar.documentId, locale: 'en', data: { code: ar.code, name: ar.name } });
+    }
+    ctxSites[s.code] = { ...s, documentId: ar.documentId };
+  }
+  for (const imp of importers) {
+    if (only && !only.includes(imp.name)) continue;
+    for (const code of imp.sites ?? Object.keys(SITES)) {
+      if (onlySite && onlySite !== code) continue;
+      console.log(`== ${imp.name} [${code}]`);
+      await imp.run({ strapi: app, legacy, report, site: ctxSites[code] });
+    }
+  }
+} catch (e) {
+  failed = true;
+  console.error(e);
+} finally {
+  console.log('\nREPORT');
+  console.table(report.rows);
+  console.log(JSON.stringify(report.rows));
+  await legacy.close();
+  await app.destroy();
+}
+process.exit(failed ? 1 : 0);
