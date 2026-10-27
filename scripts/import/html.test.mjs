@@ -53,6 +53,14 @@ test('relative / legacy host missing is kept and counted; external untouched; un
   assert.deepEqual(ctx.report.tags['motmaina.custome_pages'], { script: 1 });
 });
 
+test('unknown-tag scan counts real tags only (not attribute text, script/style bodies, comments)', async () => {
+  const { ctx } = fake();
+  const html = '<p title="<fabricated>">ok</p><script>const s = "<fabricated>";</script><style>a::after{content:"<fabricated>"}</style><!-- <fabricated> --><oembed url="x"></oembed><Widget>';
+  await rewriteHtml(ctx, html, { table: 'news', folder: 'blog', legacyId: 1 });
+  assert.equal(ctx.report.row('motmaina', 'news').unknown_html_tags, 4);
+  assert.deepEqual(ctx.report.tags['motmaina.news'], { script: 1, style: 1, oembed: 1, widget: 1 });
+});
+
 test('fetched legacy file is uploaded and src rewritten', async () => {
   const { ctx, files } = fake();
   const out = await rewriteHtml({ ...ctx, fetchFile: async () => ({ buffer: PNG, mime: 'image/png' }) }, '<img src="content/a.png">', { table: 'news', folder: 'blog', legacyId: 2 });

@@ -121,18 +121,6 @@ export async function uploadOnce(ctx, buffer, mime, folder) {
   }
 }
 
-/** Unknown-tag scan. Comments, <script>/<style> bodies are skipped. */
-function scanTags(html, row, report, site, table) {
-  const clean = html.replace(/<!--[\s\S]*?-->/g, '');
-  for (const m of clean.matchAll(/<([a-z][a-z0-9:_-]*)/gi)) {
-    const tag = m[1].toLowerCase();
-    if (KNOWN_TAGS.has(tag)) continue;
-    row.unknown_html_tags++;
-    const t = ((report.tags ??= {})[`${site}.${table}`] ??= {});
-    t[tag] = (t[tag] ?? 0) + 1;
-  }
-}
-
 /**
  * Rewrite one rich-text value. ctx = importer ctx (+ optional ctx.fetchFile). opts: { table, folder (Media Library folder, e.g. 'blog'), legacyId (for the report) }.
  * Counters on report.row(site, table): rewritten_images (<img> whose src was replaced), uploaded_files (new Media Library files), missing_files, unknown_html_tags.
@@ -142,11 +130,18 @@ export async function rewriteHtml(ctx, html, { table, folder, legacyId }) {
   const { report, site } = ctx;
   const row = report.row(site.code, table);
   const fetchFile = ctx.fetchFile ?? fetchLegacyFile;
-  scanTags(html, row, report, site.code, table);
-  // Real <img> elements come from a tokenizer (comments, <script> bodies and other tags' attribute text are never tags). Offsets: [start, end] of the tag text.
+  // Real open tags come from a tokenizer (comments, <script>/<style> bodies and attribute text are never tags): <img> offsets + the unknown-tag scan share this one pass. Offsets: [start, end] of the tag text.
   // The sentinel closes an unterminated quote/tag at EOF, so a truncated <img> still surfaces, with end >= html.length.
   const imgs = [];
-  const parser = new Parser({ onopentag(name) { if (name === 'img') imgs.push([parser.startIndex, parser.endIndex]); } });
+  const parser = new Parser({
+    onopentag(name) {
+      if (name === 'img') imgs.push([parser.startIndex, parser.endIndex]);
+      if (KNOWN_TAGS.has(name)) return;
+      row.unknown_html_tags++;
+      const t = ((report.tags ??= {})[`${site.code}.${table}`] ??= {});
+      t[name] = (t[name] ?? 0) + 1;
+    },
+  });
   parser.end(html + `"'>`);
   let out = '';
   let last = 0;
