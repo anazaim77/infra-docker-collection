@@ -3,11 +3,22 @@ import { slugify, uniqueSlug } from './slug';
 
 const empty = (v: unknown) => v === undefined || v === null || v === '';
 
-// Document Service middleware: fills an empty `slug` (types having a slug attribute) and an empty `public_id`
+// Document Service middleware: fills an empty `published_date` on publish, an empty `slug` (types having a slug attribute) and an empty `public_id`
 // (types having a public_id attribute) when a document or a new locale row of it is created. Explicit values win.
 export function registerAutoFields(strapi: Core.Strapi) {
   strapi.documents.use(async (ctx: any, next: () => Promise<any>) => {
     const { uid, action, params } = ctx;
+    // published_date (cms M3.8): first publish of a document fills an empty value with "now"; the import sets it from the legacy date
+    if (action === 'publish' && uid.startsWith('api::') && (strapi.contentType(uid) as any).attributes.published_date) {
+      const empty = await strapi.db.query(uid).findMany({
+        where: { documentId: params.documentId, publishedAt: null, published_date: { $null: true } },
+        select: ['locale'],
+      });
+      for (const r of empty.filter((r: any) => !params.locale || params.locale === '*' || params.locale === r.locale)) {
+        await strapi.documents(uid).update({ documentId: params.documentId, locale: r.locale, data: { published_date: new Date().toISOString() } as any });
+      }
+      return next();
+    }
     if (!uid.startsWith('api::') || (action !== 'create' && action !== 'update')) return next();
     const attrs = (strapi.contentType(uid) as any).attributes;
     const wantSlug = !!attrs.slug;

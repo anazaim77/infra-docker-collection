@@ -74,6 +74,14 @@
         }
       }
     },
+    "published_date": {
+      "type": "datetime",
+      "pluginOptions": {
+        "i18n": {
+          "localized": false
+        }
+      }
+    },
     "publishers": {
       "type": "relation",
       "relation": "manyToMany",

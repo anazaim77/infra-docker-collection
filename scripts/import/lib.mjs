@@ -88,7 +88,7 @@ export const hasEn = (...values) => values.some((v) => !blank(v));
  * Lookup: `legacyField = legacyId` AND `sites` contains `site`. Found -> update, else create.
  *   ar, en : localized fields per locale (en omitted/null -> no en row)
  *   shared : fields written on every locale row (relations are NOT copied between locales by Strapi, M3.4 note)
- *   date : legacy TimeStamp/Date kept as `createdAt` (Document Service ignores `publishedAt` in data and stamps "now"; see README)
+ *   date : legacy TimeStamp/Date -> `published_date` (createdAt / updatedAt / publishedAt keep their system meaning, cms M3.8)
  *   match : extra lookup filters instead of `legacyField = legacyId` (e.g. { code } for rows without a legacy id, { placement })
  *
  * The importer never publishes (cms M3.8: editors publish by hand). Every write is a draft; a re-import also unpublishes a document
@@ -102,7 +102,7 @@ export async function upsert(ctx, table, { uid, legacyId, ar, en = null, shared 
   const dp = strapi.contentType(uid).options?.draftAndPublish;
   // draft rows always exist, published rows do not for drafts -> look up the draft or a draft-only document is duplicated
   const status = dp ? { status: 'draft' } : {};
-  const withSite = { ...shared, ...(legacyId != null && { [site.legacyField]: legacyId }), sites: [site.documentId], ...(date && { createdAt: date }) };
+  const withSite = { ...shared, ...(legacyId != null && { [site.legacyField]: legacyId }), sites: [site.documentId], ...(date && { published_date: date }) };
 
   const found = await docs.findFirst({
     locale: 'ar',

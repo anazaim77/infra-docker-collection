@@ -79,6 +79,26 @@ async function hideIn(strapi: Core.Strapi, svc: any, map: Record<string, string[
   }
 }
 
+// Edit-view hints (content-manager metadata lives in the DB, like the hidden fields above). Idempotent: writes only when different.
+const FIELD_HINTS: Record<string, Record<string, { description: string; placeholder: string }>> = {
+  'api::achievement.achievement': {
+    period: { description: 'Year or period, free text. Examples: 1998 or 1991 - 1996', placeholder: '1991 - 1996' },
+  },
+};
+
+async function setFieldHints(strapi: Core.Strapi) {
+  const svc = strapi.plugin('content-manager').service('content-types');
+  for (const [uid, fields] of Object.entries(FIELD_HINTS)) {
+    const ct = strapi.contentType(uid as any);
+    const conf = await svc.findConfiguration(ct);
+    const todo = Object.entries(fields).filter(([f, h]) => (['description', 'placeholder'] as const).some((k) => conf.metadatas[f]?.edit?.[k] !== h[k]));
+    if (!todo.length) continue;
+    for (const [f, h] of todo) Object.assign(conf.metadatas[f].edit, h);
+    const { settings, metadatas, layouts } = conf;
+    await svc.updateConfiguration(ct, { settings, metadatas, layouts });
+  }
+}
+
 export default {
   register({ strapi }: { strapi: Core.Strapi }) {
     registerAutoFields(strapi);
@@ -91,6 +111,7 @@ export default {
     await ensureLocales(strapi);
     await ensureSites(strapi);
     await hideLegacyFields(strapi);
+    await setFieldHints(strapi);
     await ensureRoles(strapi);
     await closePublicRole(strapi);
     await dropDefaultTokens(strapi);

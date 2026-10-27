@@ -24,8 +24,7 @@ const album = {
   },
 };
 
-// counting: ar only (Title_en / Icon empty). `year` is an integer and the schema change is undecided: only a plain 4-digit Total is imported,
-// everything else (ranges, "--") is left empty and listed in the report as a question for Fajar.
+// counting: ar only (Title_en / Icon empty). `Total` is free text ("1998", "1991 - 1996", "--") -> `period` as-is, "--" = empty (cms M3.8).
 const achievement = {
   name: 'achievement',
   sites: ['dr_tariq'],
@@ -36,15 +35,13 @@ const achievement = {
     r.source_rows = rows.length;
     for (const x of rows) {
       if (blank(x.Title_ar)) { r.skipped++; report.lossy.push({ site: site.code, table: 'counting', legacy_id: x.ID, field: 'Title_ar', value: null, reason: 'empty required title, row skipped' }); continue; }
-      const total = String(x.Total ?? '').trim();
-      const year = /^\d{4}$/.test(total) ? Number(total) : null;
-      if (year === null) report.lossy.push({ site: site.code, table: 'counting', legacy_id: x.ID, field: 'Total', value: x.Total, reason: 'not a plain 4-digit year, achievement.year left empty' });
+      const total = text(x.Total);
       if (!blank(x.Icon)) r.missing_files++;
       await upsert(ctx, 'counting', {
         uid: 'api::achievement.achievement',
         legacyId: x.ID,
         ar: { title: x.Title_ar.trim() },
-        shared: { year, sort_order: 0 },
+        shared: { period: total && total !== '--' ? total : null, sort_order: 0 },
         date: dateOf(x.created_at),
       });
     }

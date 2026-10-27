@@ -15,8 +15,8 @@
     }
   },
   "attributes": {
-    "year": {
-      "type": "integer",
+    "period": {
+      "type": "string",
       "pluginOptions": {
         "i18n": {
           "localized": false
@@ -55,6 +55,14 @@
     "sort_order": {
       "type": "integer",
       "default": 0,
+      "pluginOptions": {
+        "i18n": {
+          "localized": false
+        }
+      }
+    },
+    "published_date": {
+      "type": "datetime",
       "pluginOptions": {
         "i18n": {
           "localized": false
