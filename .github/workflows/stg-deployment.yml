@@ -179,10 +179,10 @@ jobs:
           CMS_HOST_PORT: ${{ vars.CMS_HOST_PORT || '1337' }}
         run: |
           set -euo pipefail
-          # Strapi answers 204 on /_health. First boot on an empty DB syncs the schema, so allow ~3 min.
-          for i in $(seq 1 60); do
+          # Strapi answers 204 on /_health. First boot on an empty DB syncs the whole schema (slow on TiDB), so allow ~10 min.
+          for i in $(seq 1 200); do
             code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${CMS_HOST_PORT}/_health" || true)
-            echo "Health attempt $i/60 -> HTTP $code"
+            echo "Health attempt $i/200 -> HTTP $code"
             if [ "$code" = "204" ]; then
               exit 0
             fi
