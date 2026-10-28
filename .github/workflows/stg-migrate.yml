@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   migrate:
-    timeout-minutes: 120
+    timeout-minutes: 360
     runs-on: motmaina-stg-v2
     environment: stg
     steps:
