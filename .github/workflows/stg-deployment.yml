@@ -243,8 +243,9 @@ jobs:
           CMS_HOST_PORT: ${{ vars.CMS_HOST_PORT || '1337' }}
         run: |
           # The conf proxies to 127.0.0.1:1337; rewrite it when CMS_HOST_PORT differs.
-          sed "s#127.0.0.1:1337#127.0.0.1:${CMS_HOST_PORT}#" docker/staging/nginx/cms-stg.motmaina.com.conf \
-            | sudo tee /etc/nginx/sites-available/cms-stg.motmaina.com.conf > /dev/null
-          sudo ln -sf /etc/nginx/sites-available/cms-stg.motmaina.com.conf /etc/nginx/sites-enabled/cms-stg.motmaina.com.conf
+          sed "s#127.0.0.1:1337#127.0.0.1:${CMS_HOST_PORT}#" docker/staging/nginx/cms-stg.motmaina.io.conf \
+            | sudo tee /etc/nginx/sites-available/cms-stg.motmaina.io.conf > /dev/null
+          sudo ln -sf /etc/nginx/sites-available/cms-stg.motmaina.io.conf /etc/nginx/sites-enabled/cms-stg.motmaina.io.conf
+          sudo rm -f /etc/nginx/sites-enabled/cms-stg.motmaina.com.conf /etc/nginx/sites-available/cms-stg.motmaina.com.conf # old placeholder name
           sudo nginx -t
           sudo systemctl reload nginx

@@ -88,15 +88,15 @@ Push to `master` (or run **Deploy CMS Staging** manually) builds `ghcr.io/<owner
 
 ### GitHub environment `stg`: variables
 
-Required: `UPLOAD_S3_ENDPOINT`, `PUBLIC_URL` (e.g. `https://cms-stg.motmaina.com`), `ADMIN_URL` (e.g. `https://cms-stg.motmaina.com/admin`).
+Required: `UPLOAD_S3_ENDPOINT`, `PUBLIC_URL` (e.g. `https://cms-stg.motmaina.io`), `ADMIN_URL` (e.g. `https://cms-stg.motmaina.io/admin`).
 Optional: `UPLOAD_CDN_URL` (empty = default OSS bucket URL in file URLs), `CMS_HOST_PORT` (default 1337; set it if the host already uses 1337), `DATABASE_SSL` (`true` for TiDB Cloud), `DATABASE_POOL_MIN`/`DATABASE_POOL_MAX`, `UPLOAD_S3_REGION`, `UPLOAD_S3_FORCE_PATH_STYLE`, `UPLOAD_ROOT_PATH` (default `cms`), `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_FROM`, `SMTP_REPLY_TO` (empty `SMTP_HOST` = no mail, deploy warns), `LEGACY_MTM_FILES_BASE_URL`, `LEGACY_DRT_FILES_BASE_URL` (migration only).
 
 The CMS DB must exist (MySQL 8 / TiDB, `utf8mb4_unicode_ci`). The first boot on an empty DB creates the schema; if it fails once with `Duplicate key name`, re-run the workflow.
 
 ### DNS, TLS, nginx
 
-1. DNS: point `cms-stg.motmaina.com` (placeholder, confirm the subdomain) at the staging host. TLS is assumed to be terminated in front (Cloudflare), like `api-stg`: the nginx conf listens on 80 and forwards `X-Forwarded-Proto`; `SERVER_PROXY=true` makes Strapi trust it (secure admin cookies).
-2. The workflow's `reload-nginx` job copies `docker/staging/nginx/cms-stg.motmaina.com.conf` to `/etc/nginx/sites-available`, links it, runs `nginx -t` and reloads (needs the same passwordless `sudo` as the backend). Upload limit is 50m; change `client_max_body_size` there if needed.
+1. DNS: point `cms-stg.motmaina.io` (placeholder, confirm the subdomain) at the staging host. TLS is assumed to be terminated in front (Cloudflare), like `api-stg`: the nginx conf listens on 80 and forwards `X-Forwarded-Proto`; `SERVER_PROXY=true` makes Strapi trust it (secure admin cookies).
+2. The workflow's `reload-nginx` job copies `docker/staging/nginx/cms-stg.motmaina.io.conf` to `/etc/nginx/sites-available`, links it, runs `nginx -t` and reloads (needs the same passwordless `sudo` as the backend). Upload limit is 50m; change `client_max_body_size` there if needed.
 3. If you rename the subdomain, edit `server_name` in that file and the two URL vars.
 
 ### First admin
