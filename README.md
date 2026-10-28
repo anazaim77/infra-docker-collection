@@ -161,8 +161,8 @@ Admin role permissions and the Users & Permissions roles live in the DB, so `src
 | Role | Can | Cannot |
 |---|---|---|
 | Super Admin | Everything (Strapi built-in) | - |
-| Editor | Create, edit, delete, publish/unpublish all content in all locales, including Site, About and UI string; media upload | API tokens, Content-Type Builder, users, roles |
-| Author | Create and edit **own** entries (`Is creator` condition) of all content types; read all entries (needed for relation pickers); media upload (edit only own assets) | Publish/unpublish, delete, writing Site / About / UI string (read only), API tokens, Content-Type Builder, users, roles |
+| Editor | Create, edit, delete, publish/unpublish all content in all locales, including Site, About and UI string; media upload (sees all assets, edits only own) | API tokens, Content-Type Builder, users, roles |
+| Author | Create and edit **own** entries (`Is creator` condition) of all content types; read all entries (needed for relation pickers); media upload (sees all assets, edits only own) | Publish/unpublish, delete, writing Site / About / UI string (read only), API tokens, Content-Type Builder, users, roles |
 | Public (Users & Permissions) | Nothing: no permission rows, REST returns 401 | - |
 
 The Publish button is shown greyed out for an Author on an existing entry (Strapi behaviour); the API answers 403.

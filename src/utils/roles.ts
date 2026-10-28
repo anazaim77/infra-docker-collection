@@ -12,8 +12,10 @@ const CREATOR = 'admin::is-creator';
 export const CONFIG_TYPES = ['api::site.site', 'api::about.about', 'api::ui-string.ui-string'];
 // Settings areas neither Editor nor Author may hold (removed if someone adds them by hand).
 const FORBIDDEN = ['admin::api-tokens', 'admin::users', 'admin::roles', 'plugin::content-type-builder'];
-const UPLOAD_ANY = ['plugin::upload.configure-view', 'plugin::upload.assets.create', 'plugin::upload.assets.download', 'plugin::upload.assets.copy-link'];
-const UPLOAD_OWN = ['plugin::upload.read', 'plugin::upload.assets.update']; // Author: only own assets
+// Everyone sees every asset (imported files have no owner); editing an asset is limited to its uploader, and nobody
+// but Super Admin deletes (no assets.delete permission).
+const UPLOAD_ANY = ['plugin::upload.read', 'plugin::upload.configure-view', 'plugin::upload.assets.create', 'plugin::upload.assets.download', 'plugin::upload.assets.copy-link'];
+const UPLOAD_OWN = ['plugin::upload.assets.update'];
 const UPLOAD = [...UPLOAD_ANY, ...UPLOAD_OWN];
 
 const key = (p: Perm) => `${p.action}|${p.subject ?? ''}`;
@@ -43,7 +45,7 @@ async function editorPermissions(strapi: Core.Strapi): Promise<Perm[]> {
     if (await perm.actionProvider.appliesToProperty('locales', p.action, p.subject)) props.locales = codes;
     out.push({ action: p.action, subject: p.subject, properties: props, conditions: [] });
   }
-  return [...out, ...UPLOAD.map((action) => ({ action, conditions: [] }))];
+  return [...out, ...UPLOAD.map((action) => ({ action, conditions: UPLOAD_OWN.includes(action) ? [CREATOR] : [] }))];
 }
 
 // Managed = every (action, subject) of the baseline. Those are reset to the baseline; everything else a role has
