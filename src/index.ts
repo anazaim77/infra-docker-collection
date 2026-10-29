@@ -3,6 +3,7 @@ import { registerAutoFields } from './utils/auto-fields';
 import { ensureMediaFolders, registerMediaPrefixes } from './utils/media-folders';
 import { registerInviteMail } from './utils/invite-mail';
 import { showVisibilityColumn, syncVisibility } from './utils/publish-rules';
+import { registerStatusSortFix } from './utils/status-sort';
 import { closePublicRole, dropDefaultTokens, ensureRoles } from './utils/roles';
 
 const LOCALES = [
@@ -107,6 +108,7 @@ export default {
   },
 
   async bootstrap({ strapi }: { strapi: Core.Strapi }) {
+    registerStatusSortFix(strapi);
     registerMediaPrefixes(strapi);
     await ensureMediaFolders(strapi);
     await ensureLocales(strapi);
