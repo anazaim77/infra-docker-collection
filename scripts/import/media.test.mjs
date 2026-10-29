@@ -44,7 +44,7 @@ test('fallback column, url from mapped dir, dedupe and re-run upload nothing', a
 
 test('missing / unmapped / blank: undefined, reported only when a filename exists', async () => {
   const { ctx } = fake(new Set());
-  const t = (table, row, columns) => attachMedia(ctx, { table, row, id: 1, columns, folder: 'about' });
+  const t = (table, row, columns) => attachMedia(ctx, { table, row, id: 1, columns, folder: 'pages' });
   assert.equal(await t('clients', { Picture: 'gone.png' }, ['Picture']), undefined);
   assert.equal(await t('aboutus', { Picture: 'd306.jpg' }, ['Picture']), undefined); // no known legacy folder
   assert.equal(await t('clients', { Picture: '  ' }, ['Picture']), undefined);

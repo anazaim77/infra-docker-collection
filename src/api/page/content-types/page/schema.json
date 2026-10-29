@@ -55,6 +55,18 @@
         }
       }
     },
+    "image": {
+      "type": "media",
+      "multiple": false,
+      "allowedTypes": [
+        "images"
+      ],
+      "pluginOptions": {
+        "i18n": {
+          "localized": false
+        }
+      }
+    },
     "sections": {
       "type": "component",
       "repeatable": true,

@@ -46,8 +46,6 @@ const HIDDEN_FIELDS: Record<string, string[]> = {
   'api::banner.banner': ['legacy_dr_tariq_id', 'legacy_motmaina_id'],
   'api::album.album': ['legacy_dr_tariq_id', 'legacy_motmaina_id'],
   'api::achievement.achievement': ['legacy_dr_tariq_id', 'legacy_motmaina_id'],
-  'api::about.about': ['legacy_dr_tariq_id', 'legacy_motmaina_id'],
-  'api::ui-string.ui-string': ['legacy_dr_tariq_id', 'legacy_motmaina_id'],
   // dr_tariq-only legacy tables: no motmaina id
   'api::video-program.video-program': ['public_id', 'legacy_dr_tariq_id'],
   'api::video-category.video-category': ['legacy_dr_tariq_id'],

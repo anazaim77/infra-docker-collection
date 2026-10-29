@@ -43,14 +43,6 @@
         }
       }
     },
-    "excerpt": {
-      "type": "text",
-      "pluginOptions": {
-        "i18n": {
-          "localized": true
-        }
-      }
-    },
     "content": {
       "type": "customField",
       "customField": "plugin::ckeditor5.CKEditor",

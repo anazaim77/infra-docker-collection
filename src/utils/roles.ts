@@ -9,7 +9,7 @@ export type Perm = { action: string; subject?: string | null; properties?: any; 
 const CM = 'plugin::content-manager.explorer.';
 const CREATOR = 'admin::is-creator';
 // Site configuration: Editor edits it, Author may only read it (needed for the `sites` relation picker).
-export const CONFIG_TYPES = ['api::site.site', 'api::about.about', 'api::ui-string.ui-string'];
+export const CONFIG_TYPES = ['api::site.site'];
 // Settings areas neither Editor nor Author may hold (removed if someone adds them by hand).
 const FORBIDDEN = ['admin::api-tokens', 'admin::users', 'admin::roles', 'plugin::content-type-builder'];
 // Everyone sees every asset (imported files have no owner); editing an asset is limited to its uploader, and nobody

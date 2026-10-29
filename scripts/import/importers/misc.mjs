@@ -1,4 +1,4 @@
-// dr_tariq only: album <- albums, achievement <- counting, about <- aboutus.
+// dr_tariq only: album <- albums, achievement <- counting, page `about` <- aboutus.
 import { blank, dateOf, hasEn, rich, text, upsert } from '../lib.mjs';
 import { attachMedia } from '../media.mjs';
 
@@ -49,6 +49,9 @@ const achievement = {
   },
 };
 
+// aboutus -> page `about` (cms M3.10): Content -> page.content, Vision / Mission / Message -> repeatable sections (title is a fixed label per locale).
+// No legacy id on the page (aboutus ids would read as custome_pages ids): matched by code, fixed public_id next to the Terms pages.
+const ABOUT_SECTIONS = [['Vision', 'الرؤية', 'Vision'], ['Mission', 'الرسالة', 'Mission'], ['Message', 'الكلمة', 'Message']];
 const about = {
   name: 'about',
   sites: ['dr_tariq'],
@@ -57,20 +60,28 @@ const about = {
     const rows = await legacy.select(site.code, 'aboutus', ['ID', 'Content_ar', 'Content_en', 'Vision_ar', 'Vision_en', 'Mission_ar', 'Mission_en', 'Message_ar', 'Message_en', 'Picture', 'Date'], 'ORDER BY ID');
     const r = report.row(site.code, 'aboutus');
     r.source_rows = rows.length;
-    for (const x of rows) {
-      const image = await attachMedia(ctx, { table: 'aboutus', row: x, id: x.ID, columns: ['Picture'], folder: 'about' });
-      const o = { table: 'aboutus', folder: 'about', legacyId: x.ID };
-      const loc = async (l) => ({ content: await rich(ctx, x[`Content_${l}`], o), vision: await rich(ctx, x[`Vision_${l}`], o), mission: await rich(ctx, x[`Mission_${l}`], o), message: await rich(ctx, x[`Message_${l}`], o) });
-      const en = await loc('en');
-      await upsert(ctx, 'aboutus', {
-        uid: 'api::about.about',
-        legacyId: x.ID,
-        ar: await loc('ar'),
-        en: Object.values(en).some(Boolean) ? en : null,
-        shared: { sort_order: 0, ...(image && { image }) },
-        date: dateOf(x.Date),
-      });
-    }
+    const x = rows[0]; // one row in the legacy table
+    if (rows.length > 1) report.lossy.push({ site: site.code, table: 'aboutus', legacy_id: rows[1].ID, field: 'ID', value: null, reason: `${rows.length - 1} extra row(s) ignored, only the first becomes page "about"` });
+    if (!x) return;
+    const image = await attachMedia(ctx, { table: 'aboutus', row: x, id: x.ID, columns: ['Picture'], folder: 'pages' });
+    const o = { table: 'aboutus', folder: 'pages', legacyId: x.ID };
+    const loc = async (l) => {
+      const sections = [];
+      for (const [col, ar, en] of ABOUT_SECTIONS) {
+        const content = await rich(ctx, x[`${col}_${l}`], o);
+        if (content) sections.push({ title: l === 'ar' ? ar : en, content });
+      }
+      return { content: await rich(ctx, x[`Content_${l}`], o), sections };
+    };
+    const en = await loc('en');
+    await upsert(ctx, 'aboutus', {
+      uid: 'api::page.page',
+      ar: { title: 'من نحن', ...(await loc('ar')) },
+      en: en.content || en.sections.length ? { title: 'About', ...en } : null,
+      shared: { code: 'about', public_id: 900003, sort_order: 0, ...(image && { image }) },
+      date: dateOf(x.Date),
+      match: { code: 'about' },
+    });
   },
 };
 

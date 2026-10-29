@@ -3,7 +3,7 @@ import type { Core } from '@strapi/strapi';
 const FOLDER = 'plugin::upload.folder';
 
 // One top-level Media Library folder per kind of content; its slug becomes the bucket prefix (cms M2.6).
-export const FOLDERS = ['books', 'blog', 'news', 'banners', 'albums', 'pages', 'publishers', 'achievements', 'library', 'about'];
+export const FOLDERS = ['books', 'blog', 'news', 'banners', 'albums', 'pages', 'publishers', 'achievements', 'library'];
 
 export const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/^-+|-+$/g, '');
 
