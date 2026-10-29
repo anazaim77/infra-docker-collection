@@ -1,4 +1,4 @@
-// Import order (plan §5): site -> categories -> publisher -> book -> library-program -> library-episode -> blog, news-item, page, banner, album, achievement, about -> ui-string.
+// Import order (plan §5): site -> categories -> publisher -> book -> video-program -> video-episode -> consultation-library -> blog, news-item, page, banner, album, achievement, about -> ui-string.
 // An importer is { name, sites?: ['motmaina','dr_tariq'] (default both), run(ctx) }, ctx = see run.mjs.
 import site from './site.mjs';
 import categories from './categories.mjs';

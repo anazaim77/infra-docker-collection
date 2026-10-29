@@ -40,8 +40,8 @@ const HIDDEN_FIELDS: Record<string, string[]> = {
   'api::news-item.news-item': ['public_id', 'legacy_dr_tariq_id', 'legacy_motmaina_id'],
   'api::blog-category.blog-category': ['legacy_dr_tariq_id', 'legacy_motmaina_id'],
   'api::news-category.news-category': ['legacy_dr_tariq_id', 'legacy_motmaina_id'],
-  'api::library-program.library-program': ['public_id', 'legacy_dr_tariq_id', 'legacy_motmaina_id'],
-  'api::library-category.library-category': ['legacy_dr_tariq_id', 'legacy_motmaina_id'],
+  'api::consultation-library.consultation-library': ['public_id', 'legacy_motmaina_id'],
+  'api::consultation-library-category.consultation-library-category': ['legacy_motmaina_id'],
   'api::page.page': ['public_id', 'legacy_dr_tariq_id', 'legacy_motmaina_id'],
   'api::banner.banner': ['legacy_dr_tariq_id', 'legacy_motmaina_id'],
   'api::album.album': ['legacy_dr_tariq_id', 'legacy_motmaina_id'],
@@ -49,7 +49,9 @@ const HIDDEN_FIELDS: Record<string, string[]> = {
   'api::about.about': ['legacy_dr_tariq_id', 'legacy_motmaina_id'],
   'api::ui-string.ui-string': ['legacy_dr_tariq_id', 'legacy_motmaina_id'],
   // dr_tariq-only legacy tables: no motmaina id
-  'api::library-episode.library-episode': ['legacy_dr_tariq_id'],
+  'api::video-program.video-program': ['public_id', 'legacy_dr_tariq_id'],
+  'api::video-category.video-category': ['legacy_dr_tariq_id'],
+  'api::video-episode.video-episode': ['legacy_dr_tariq_id'],
   'api::book.book': ['legacy_dr_tariq_id'],
   'api::publisher.publisher': ['legacy_dr_tariq_id'],
 };
