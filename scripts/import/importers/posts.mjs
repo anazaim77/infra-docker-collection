@@ -1,5 +1,5 @@
 // blog <- news (both DBs), news-item <- articles (motmaina only; dr_tariq's 2 articles are unused, Q4). Category relation set on every locale row.
-import { blank, dateOf, hasEn, idMap, publicId, rich, richBlank, text, upsert } from '../lib.mjs';
+import { blank, dateOf, hasEn, idMap, isPublished, publicId, rich, richBlank, text, upsert } from '../lib.mjs';
 import { attachMedia } from '../media.mjs';
 
 const make = ({ name, table, uid, id, catUid, folder, sites }) => ({
@@ -55,6 +55,7 @@ const make = ({ name, table, uid, id, catUid, folder, sites }) => ({
           ...(cover_image && { cover_image }),
         },
         date: dateOf(x.TimeStamp),
+        publish: isPublished(x.Status),
       });
     }
   },

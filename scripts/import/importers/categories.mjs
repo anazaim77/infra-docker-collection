@@ -19,6 +19,7 @@ const make = (name, table, uid, sites) => ({
         ar: { name: x.Category_ar.trim() },
         en: hasEn(x.Category_en) ? { name: x.Category_en.trim() } : null,
         shared: { sort_order: x.Order_In_List ?? 0 },
+        publish: true, // lookups are always published (cms M3.12)
       });
     }
   },

@@ -10,7 +10,7 @@ export const SITES = {
 // Never selectable from the source (plan §1). Backs up the "explicit column list" rule.
 const SECRET_COLS = ['SMTP_Email', 'SMTP_Password', 'SMS_Details', 'app_api_token', 'Google_tag', 'GTag_manager'];
 
-const COUNTERS = ['source_rows', 'created', 'updated', 'skipped', 'missing_files', 'rewritten_images', 'attached_files', 'uploaded_files', 'unknown_html_tags', 'unpublished', 'removed_locales', 'faq_items'];
+const COUNTERS = ['source_rows', 'created', 'updated', 'skipped', 'missing_files', 'rewritten_images', 'attached_files', 'uploaded_files', 'unknown_html_tags', 'unpublished', 'removed_locales', 'faq_items', 'published'];
 
 /** Report: one row of counters per `<site>.<legacy table>`. Importers do `report.row(site, table).created++`. */
 export function makeReport() {
@@ -80,6 +80,9 @@ export async function idMap(ctx, uid) {
   return new Map(rows.map((r) => [r[site.legacyField], r.documentId]));
 }
 
+/** Legacy `Status = 1` = published (cms M3.12). */
+export const isPublished = (status) => Number(status) === 1;
+
 /** `*_en` all blank -> no en locale row (plan §4). */
 export const hasEn = (...values) => values.some((v) => !blank(v));
 
@@ -91,11 +94,11 @@ export const hasEn = (...values) => values.some((v) => !blank(v));
  *   date : legacy TimeStamp/Date -> `published_date` (createdAt / updatedAt / publishedAt keep their system meaning, cms M3.8)
  *   match : extra lookup filters instead of `legacyField = legacyId` (e.g. { code } for rows without a legacy id, { placement })
  *
- * The importer never publishes (cms M3.8: editors publish by hand). Every write is a draft; a re-import also unpublishes a document
- * that is published (all locales) and removes an `en` row whose source translation became empty (Document Service only).
+ * Every write is a draft. `publish: true` (legacy Status = 1, lookups) then publishes all locales (cms M3.12); otherwise a re-import unpublishes
+ * a document that is published (all locales). Also removes an `en` row whose source translation became empty (Document Service only).
  * Returns the ar document, or null when skipped. Counts into the report row.
  */
-export async function upsert(ctx, table, { uid, legacyId, ar, en = null, shared = {}, date, match }) {
+export async function upsert(ctx, table, { uid, legacyId, ar, en = null, shared = {}, date, match, publish = false }) {
   const { strapi, site, report } = ctx;
   const row = report.row(site.code, table);
   const docs = strapi.documents(uid);
@@ -128,7 +131,10 @@ export async function upsert(ctx, table, { uid, legacyId, ar, en = null, shared 
     await docs.delete({ documentId, locale: 'en' }); // draft + published row of the stale locale
     row.removed_locales++;
   }
-  if (dp && found && (await strapi.db.query(uid).count({ where: { documentId, publishedAt: { $notNull: true } } }))) {
+  if (dp && publish) {
+    await docs.publish({ documentId, locale: '*' });
+    row.published++;
+  } else if (dp && found && (await strapi.db.query(uid).count({ where: { documentId, publishedAt: { $notNull: true } } }))) {
     await docs.unpublish({ documentId, locale: '*' });
     row.unpublished++;
   }

@@ -1,4 +1,5 @@
 import type { Core } from '@strapi/strapi';
+import { syncVisibility } from '../src/utils/publish-rules';
 
 const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Server => ({
   host: env('HOST', '0.0.0.0'),
@@ -9,6 +10,13 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Server =>
   proxy: env.bool('SERVER_PROXY', false),
   app: {
     keys: env.array('APP_KEYS')!,
+  },
+  // cms M3.12: hourly scheduled -> live flip of the `visibility` list column (hiding itself is date based, not cron based)
+  cron: {
+    enabled: true,
+    tasks: {
+      syncVisibility: { task: ({ strapi }: { strapi: Core.Strapi }) => syncVisibility(strapi), options: { rule: '0 0 * * * *' } },
+    },
   },
   webhooks: {
     populateRelations: env.bool('WEBHOOKS_POPULATE_RELATIONS', false),

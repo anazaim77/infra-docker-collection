@@ -1,6 +1,6 @@
 // banner <- website_slider only. Website_Slider / Mobile_Slider flags -> placement home-web / home-mobile; a slide with both flags becomes two banners
 // (placement is required and single-valued). Categories are not migrated.
-import { blank, dateOf, hasEn, text, upsert } from '../lib.mjs';
+import { blank, dateOf, hasEn, isPublished, text, upsert } from '../lib.mjs';
 import { attachMedia } from '../media.mjs';
 
 const PLACEMENTS = [['Website_Slider', 'home-web'], ['Mobile_Slider', 'home-mobile']];
@@ -31,6 +31,7 @@ export default {
           en: hasEn(x.Title_en, x.SubTitle_en, x.Slide_Caption_en) ? { title: text(x.Title_en) ?? title, subtitle: text(x.SubTitle_en), caption: text(x.Slide_Caption_en) } : null,
           shared: { placement, link_url: text(x.Target_Link), sort_order: x.Order_In_List ?? 0, ...(image && { image }), ...(mobile_image && { mobile_image }) },
           date: dateOf(x.Date),
+          publish: isPublished(x.Status),
         });
       }
     }

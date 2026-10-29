@@ -20,6 +20,7 @@ export default {
         legacyId: x.Client_ID,
         ar: { name: x.Title_ar.trim() },
         shared: { url: text(x.Client_Link), sort_order: x.Order_In_List ?? 0, ...(logo && { logo }) },
+        publish: true, // lookups are always published (cms M3.12)
       });
     }
   },

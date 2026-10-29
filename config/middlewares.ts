@@ -42,6 +42,7 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Middlewar
     'strapi::poweredBy',
     'strapi::query',
     'strapi::body', // default jsonLimit kept: base64 images are extracted at import (plan 5.1)
+    'global::scheduled-visibility', // cms M3.12: hides records with a future published_date from the Content API
     'strapi::session',
     'strapi::favicon',
     'strapi::public',

@@ -1,6 +1,6 @@
 // dr_tariq: video-program <- library, video-episode <- library_lessons. motmaina: consultation-library <- library (Thumbnail and Section_ID not carried).
 // Relations (category, program) set on every locale row.
-import { blank, dateOf, hasEn, idMap, publicId, rich, richBlank, text, upsert } from '../lib.mjs';
+import { blank, dateOf, hasEn, idMap, isPublished, publicId, rich, richBlank, text, upsert } from '../lib.mjs';
 import { attachMedia } from '../media.mjs';
 
 const program = {
@@ -25,6 +25,7 @@ const program = {
         en: hasEn(x.Title_en) || !richBlank(x.Content_en) ? { title: text(x.Title_en) ?? x.Title_ar.trim(), description: await rich(ctx, x.Content_en, o) } : null,
         shared: { public_id: publicId(ctx, x.ID), author: text(x.Author), category: category ?? null, sort_order: x.Order_In_List ?? 0, ...(image && { image }) },
         date: dateOf(x.TimeStamp),
+        publish: isPublished(x.Status),
       });
     }
   },
@@ -51,6 +52,7 @@ const episode = {
         en: hasEn(x.Name_en, x.Description_en) ? { title: text(x.Name_en) ?? x.Name_ar.trim(), description: text(x.Description_en) } : null,
         shared: { video_url: text(x.Video_URL), program: program ?? null, sort_order: x.Order_In_List ?? 0 },
         date: dateOf(x.Created_at),
+        publish: isPublished(x.Status),
       });
     }
   },
@@ -78,6 +80,7 @@ const consultation = {
         en: hasEn(x.Title_en) || !richBlank(x.Content_en) ? { title: text(x.Title_en) ?? x.Title_ar.trim(), content: await rich(ctx, x.Content_en, o) } : null,
         shared: { public_id: publicId(ctx, x.ID), author: text(x.Author), category: category ?? null, sort_order: x.Order_In_List ?? 0, ...(cover_image && { cover_image }) },
         date: dateOf(x.TimeStamp),
+        publish: isPublished(x.Status),
       });
     }
   },

@@ -91,6 +91,19 @@
         }
       }
     },
+    "visibility": {
+      "type": "enumeration",
+      "enum": [
+        "scheduled",
+        "live"
+      ],
+      "default": "live",
+      "pluginOptions": {
+        "i18n": {
+          "localized": false
+        }
+      }
+    },
     "category": {
       "type": "relation",
       "relation": "manyToOne",

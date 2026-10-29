@@ -1,5 +1,5 @@
 // book <- dr_tariq services (+ publishers via services_bookstore, only publishers 2 and 4 exist). ar only: Title_en values are junk (decided).
-import { blank, dateOf, idMap, rich, text, upsert } from '../lib.mjs';
+import { blank, dateOf, idMap, isPublished, rich, text, upsert } from '../lib.mjs';
 import { attachMedia } from '../media.mjs';
 
 export default {
@@ -27,6 +27,7 @@ export default {
         ar: { title: x.Title_ar.trim(), description: await rich(ctx, x.Content_ar, { table: 'services', folder: 'books', legacyId: x.Service_ID }) },
         shared: { buy_url: text(x.Link), publishers, sort_order: x.Order_In_List ?? 0, ...(cover_image && { cover_image }) },
         date: dateOf(x.Date),
+        publish: isPublished(x.Status),
       });
     }
   },

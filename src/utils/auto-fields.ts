@@ -1,5 +1,6 @@
 import type { Core } from '@strapi/strapi';
 import { slugify, uniqueSlug } from './slug';
+import { visibilityPatch } from './publish-rules';
 
 const empty = (v: unknown) => v === undefined || v === null || v === '';
 
@@ -21,6 +22,8 @@ export function registerAutoFields(strapi: Core.Strapi) {
     }
     if (!uid.startsWith('api::') || (action !== 'create' && action !== 'update')) return next();
     const attrs = (strapi.contentType(uid) as any).attributes;
+    // visibility (cms M3.12): follows published_date on every create / update that sets it
+    params.data = { ...params.data, ...visibilityPatch(attrs, action, params.data) };
     const wantSlug = !!attrs.slug;
     const wantId = !!attrs.public_id;
     if (!wantSlug && !wantId) return next();

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dateOf, makeReport, publicId, richBlank, upsert } from './lib.mjs';
+import { dateOf, isPublished, makeReport, publicId, richBlank, upsert } from './lib.mjs';
 
 test('richBlank: tags / nbsp / whitespace only is empty, text is not', () => {
   for (const v of [null, undefined, '', '  ', '<p>&nbsp;</p>', '<p> </p>\r\n']) assert.equal(richBlank(v), true, String(v));
@@ -26,6 +26,7 @@ function fakeStrapi(rows) {
     update: async (p) => { calls.push(['update', p.locale, p.status]); },
     create: async () => ({ documentId: 'new' }),
     delete: async ({ documentId, locale }) => { calls.push(['delete', locale]); rows.splice(0, rows.length, ...rows.filter((r) => !(r.documentId === documentId && r.locale === locale))); },
+    publish: async ({ locale }) => { calls.push(['publish', locale]); },
     unpublish: async ({ documentId, locale }) => { calls.push(['unpublish', locale]); rows.forEach((r) => { if (r.documentId === documentId) r.published = false; }); },
   };
   return {
@@ -60,4 +61,18 @@ test('upsert: stale en locale is removed when the source translation became empt
   assert.deepEqual(calls, [['update', 'ar', 'draft'], ['delete', 'en']]);
   assert.deepEqual(rows.map((r) => r.locale), ['ar']);
   assert.equal(ctx.report.row('motmaina', 't').removed_locales, 1);
+});
+
+test('upsert: publish true publishes all locales instead of unpublishing', async () => {
+  const rows = [{ documentId: 'd1', locale: 'ar', published: true }];
+  const { strapi, calls } = fakeStrapi(rows);
+  const ctx = ctxOf(strapi);
+  await upsert(ctx, 't', { uid: 'api::x.x', legacyId: 1, ar: {}, publish: true });
+  assert.deepEqual(calls, [['update', 'ar', 'draft'], ['publish', '*']]);
+  assert.equal(ctx.report.row('motmaina', 't').published, 1);
+});
+
+test('isPublished: only Status 1', () => {
+  assert.equal(isPublished(1), true);
+  for (const v of [0, 2, null, undefined, '']) assert.equal(isPublished(v), false, String(v));
 });

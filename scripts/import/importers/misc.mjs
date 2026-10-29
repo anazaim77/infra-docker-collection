@@ -1,5 +1,5 @@
 // dr_tariq only: album <- albums, achievement <- counting, page `about` <- aboutus.
-import { blank, dateOf, hasEn, rich, text, upsert } from '../lib.mjs';
+import { blank, dateOf, hasEn, isPublished, rich, text, upsert } from '../lib.mjs';
 import { attachMedia } from '../media.mjs';
 
 const album = {
@@ -20,6 +20,7 @@ const album = {
         en: hasEn(x.Title_en, x.Subtitle_en, x.Content_en) ? { title: text(x.Title_en) ?? x.Title_ar.trim(), subtitle: text(x.Subtitle_en), description: text(x.Content_en) } : null,
         shared: { sort_order: x.Order_In_List ?? 0, ...(image && { image }) },
         date: dateOf(x.Date),
+        publish: isPublished(x.Status),
       });
     }
   },
@@ -44,6 +45,7 @@ const achievement = {
         ar: { title: x.Title_ar.trim() },
         shared: { period: total && total !== '--' ? total : null, sort_order: 0, ...(icon && { icon }) },
         date: dateOf(x.created_at),
+        publish: isPublished(x.Status),
       });
     }
   },
@@ -63,6 +65,7 @@ const about = {
     const x = rows[0]; // one row in the legacy table
     if (rows.length > 1) report.lossy.push({ site: site.code, table: 'aboutus', legacy_id: rows[1].ID, field: 'ID', value: null, reason: `${rows.length - 1} extra row(s) ignored, only the first becomes page "about"` });
     if (!x) return;
+    report.lossy.push({ site: site.code, table: 'aboutus', legacy_id: x.ID, field: 'Status', value: null, reason: 'no legacy status column, page "about" stays draft' });
     const image = await attachMedia(ctx, { table: 'aboutus', row: x, id: x.ID, columns: ['Picture'], folder: 'pages' });
     const o = { table: 'aboutus', folder: 'pages', legacyId: x.ID };
     const loc = async (l) => {

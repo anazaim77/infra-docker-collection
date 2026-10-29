@@ -1,7 +1,7 @@
 // page <- custome_pages (dr_tariq 9, motmaina 58) + Terms_Conditions_* of website_settings (one extra page per site).
 // Sections: a page whose `code` equals a custome_pages_categories.code gets that category's active child pages as repeatable `sections`
 // (exactly what backend PagesService.getPage does today). Every legacy row stays a page of its own too, so /pages/:id keeps resolving.
-import { blank, dateOf, hasEn, publicId, rich, richBlank, text, upsert } from '../lib.mjs';
+import { blank, dateOf, hasEn, isPublished, publicId, rich, richBlank, text, upsert } from '../lib.mjs';
 
 // `code` is unique across sites, so each site's Terms page gets its own: website-terms-and-conditions-motmaina / -dr_tariq
 const termsCode = (site) => `website-terms-and-conditions-${site.code}`;
@@ -39,6 +39,7 @@ export default {
         en: withEn ? { title: text(x.title_en) ?? x.title_ar.trim(), brief: text(x.brief_en), content: await rich(ctx, x.content_en, o(x.id)), sections: sectionsEn } : null,
         shared: { code: text(x.code) ?? null, public_id: publicId(ctx, x.id), sort_order: 0 },
         date: dateOf(x.created_at),
+        publish: isPublished(x.status),
       });
     }
 
@@ -47,6 +48,7 @@ export default {
     const [t] = await legacy.select(site.code, 'website_settings', ['Terms_Conditions_ar', 'Terms_Conditions_en']);
     const rt = report.row(site.code, 'website_settings_terms');
     rt.source_rows = t ? 1 : 0;
+    if (t) report.lossy.push({ site: site.code, table: 'website_settings', legacy_id: 'terms', field: 'Status', value: null, reason: 'no legacy status column, Terms page stays draft' });
     if (!t || richBlank(t.Terms_Conditions_ar)) { if (t) rt.skipped++; return; }
     const ot = { table: 'website_settings', folder: 'pages', legacyId: 'terms' };
     await upsert(ctx, 'website_settings_terms', {

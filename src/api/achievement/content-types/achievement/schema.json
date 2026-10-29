@@ -69,6 +69,19 @@
         }
       }
     },
+    "visibility": {
+      "type": "enumeration",
+      "enum": [
+        "scheduled",
+        "live"
+      ],
+      "default": "live",
+      "pluginOptions": {
+        "i18n": {
+          "localized": false
+        }
+      }
+    },
     "sites": {
       "type": "relation",
       "relation": "manyToMany",

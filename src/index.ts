@@ -2,6 +2,7 @@ import type { Core, UID } from '@strapi/strapi';
 import { registerAutoFields } from './utils/auto-fields';
 import { ensureMediaFolders, registerMediaPrefixes } from './utils/media-folders';
 import { registerInviteMail } from './utils/invite-mail';
+import { showVisibilityColumn, syncVisibility } from './utils/publish-rules';
 import { closePublicRole, dropDefaultTokens, ensureRoles } from './utils/roles';
 
 const LOCALES = [
@@ -112,6 +113,8 @@ export default {
     await ensureSites(strapi);
     await hideLegacyFields(strapi);
     await setFieldHints(strapi);
+    await showVisibilityColumn(strapi);
+    await syncVisibility(strapi); // backfill rows that predate `visibility`
     await ensureRoles(strapi);
     await closePublicRole(strapi);
     await dropDefaultTokens(strapi);
