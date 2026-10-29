@@ -1,6 +1,7 @@
 // blog <- news (both DBs), news-item <- articles (motmaina only; dr_tariq's 2 articles are unused, Q4). Category relation set on every locale row.
 import { blank, dateOf, hasEn, idMap, isPublished, publicId, rich, richBlank, text, upsert } from '../lib.mjs';
 import { attachMedia } from '../media.mjs';
+import { tagIds } from '../tags.mjs';
 
 const make = ({ name, table, uid, id, catUid, folder, sites }) => ({
   name,
@@ -49,7 +50,7 @@ const make = ({ name, table, uid, id, catUid, folder, sites }) => ({
         shared: {
           public_id: publicId(ctx, x[id]),
           author: text(x.Author),
-          tags: text(x.Tags),
+          tags: have.has('Tags') ? await tagIds(ctx, x.Tags, (f, v, why) => lossy(x, f, v, why)) : [],
           category: category ?? null,
           sort_order: x.Order_In_List ?? 0,
           ...(cover_image && { cover_image }),

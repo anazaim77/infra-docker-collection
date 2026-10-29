@@ -76,7 +76,9 @@
       }
     },
     "tags": {
-      "type": "text",
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::tag.tag",
       "pluginOptions": {
         "i18n": {
           "localized": false

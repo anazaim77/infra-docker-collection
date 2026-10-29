@@ -18,6 +18,10 @@ const UPLOAD_ANY = ['plugin::upload.read', 'plugin::upload.configure-view', 'plu
 const UPLOAD_OWN = ['plugin::upload.assets.update'];
 const UPLOAD = [...UPLOAD_ANY, ...UPLOAD_OWN];
 
+// Types only Super Admin may delete (cms M3.13: a deleted tag silently leaves every post that used it).
+export const SUPER_DELETE = ['api::tag.tag'];
+export const keepDelete = (p: Perm) => !(p.action === CM + 'delete' && SUPER_DELETE.includes(p.subject as string));
+
 const key = (p: Perm) => `${p.action}|${p.subject ?? ''}`;
 
 // Author = Editor minus publish/delete, minus writes on site config; writes limited to own entries (Is creator).
@@ -40,7 +44,7 @@ async function editorPermissions(strapi: Core.Strapi): Promise<Perm[]> {
   const list: Perm[] = strapi.service('admin::content-type').getPermissionsWithNestedFields(actions, { restrictedSubjects });
   const codes: string[] = (await strapi.plugin('i18n').service('locales').find()).map((l: any) => l.code);
   const out: Perm[] = [];
-  for (const p of list) {
+  for (const p of list.filter(keepDelete)) {
     const props = { ...p.properties };
     if (await perm.actionProvider.appliesToProperty('locales', p.action, p.subject)) props.locales = codes;
     out.push({ action: p.action, subject: p.subject, properties: props, conditions: [] });
@@ -58,7 +62,7 @@ async function reconcile(strapi: Core.Strapi, code: string, desired: Perm[], man
   // Stale rows (content type deleted/renamed, plugin removed) fail assignPermissions validation: drop them.
   const exists = (p: Perm) => !!actions.get(p.action) && (!p.subject || !!strapi.contentTypes[p.subject as UID.ContentType]);
   const kept: Perm[] = role.permissions
-    .filter((p: Perm) => exists(p) && !managed.has(key(p)) && !FORBIDDEN.some((f) => p.action.startsWith(f)))
+    .filter((p: Perm) => exists(p) && keepDelete(p) && !managed.has(key(p)) && !FORBIDDEN.some((f) => p.action.startsWith(f)))
     .map(({ action, subject, properties, conditions }: Perm) => ({ action, subject, properties, conditions }));
   await roles.assignPermissions(role.id, [...kept, ...desired]);
 }
