@@ -219,3 +219,13 @@ HTML rich text uses the `@_sh/strapi-plugin-ckeditor` custom field (`plugin::cke
 ```
 
 `pluginOptions.i18n.localized: true` is what makes the editor RTL for `ar` entries (the plugin reads it from the field, also inside components). Legacy HTML round-trips unchanged except the YouTube wrapper `padding-bottom` is normalised to `56.25%`.
+
+## Preview (cms M2.8)
+
+Lightweight preview served by the CMS itself (Strapi 5 Preview, `admin.preview` in `config/admin.ts`). Not the real sites.
+
+- Types with a Preview button: blog, news-item, page (+ sections), consultation-library, video-program (map in `src/utils/preview.ts`). Others (banner, album, achievement, book, categories, tags, video-episode, ...) have no visual page and no button.
+- Flow: the admin calls the handler (logged-in session only) -> it returns `/api/preview/<type>/<documentId>?token=...`, a signed URL (HMAC-SHA256 with `ADMIN_JWT_SECRET`, bound to type, document, locale and draft/published status, valid 5 minutes) -> `src/api/preview` verifies it and renders the draft. No token, a forged/expired token, or a token for another document/type = 401. The URL is not public: Strapi's own auth is off on that route and the token is the only credential. Reload the Preview panel to get a fresh link after 5 minutes.
+- Page: title, cover image, author/date, brief, HTML body (page: sections; blog/news: FAQ), system font, `dir="rtl"` for `ar`. The HTML goes through an allow-list sanitizer (htmlparser2): no `script`/`style`/`svg`/`object`, no event handlers, only `http(s)`/`mailto`/`tel`/relative links, images only `http(s)`/relative/`data:image/*`, iframes only YouTube / YouTube-nocookie / Vimeo `/embed/`, inline `style` without `url()`/`expression`/`position:fixed`. The response also carries its own CSP (`default-src 'none'`, no script at all), `no-store`, `noindex`, `Referrer-Policy: strict-origin`.
+- Framing: the route is same-origin with the admin when `PUBLIC_URL` is empty (relative URL, nothing to configure). With a separate `PUBLIC_URL` host, its origin is added to the admin `frame-src` (`allowedOrigins`) and to the preview's `frame-ancestors` together with the `ADMIN_URL` origin. nginx (`docker/staging/nginx`) passes everything through; Cloudflare does not touch these headers.
+- Limits: Strapi sandboxes the preview iframe without `allow-scripts`, so a YouTube/Vimeo embed shows its thumbnail but may not play inside the panel. Live-as-you-type refresh is not provided (Save, then reload the panel).
