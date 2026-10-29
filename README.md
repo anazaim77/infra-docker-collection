@@ -181,6 +181,16 @@ How the reconcile treats hand-made changes (the design):
 - Strapi creates a "Read Only" and a "Full Access" API token on the very first boot of an empty DB; bootstrap revokes those two while still untouched (name + default description), so no full-access token exists by default.
 - The Authenticated role (end users) is not touched; nobody can register through the API while Public has no permissions.
 
+## Audit logs (cms M2.7)
+
+Strapi CE has no audit log, so the CMS uses the community plugin [`strapi-plugin-audit-logs`](https://github.com/dimitrisganotis/strapi-plugin-audit-logs) 2.1.4 (MIT, Strapi 5 only, MySQL ok, last release 2026-10-27, maintained since 2025, peer `@strapi/strapi ^5`). The only other Strapi 5 candidates on npm were `@devxcommerce/strapi-plugin-audit-log` (1.3.0, first published 2026-06) and `strapi-audit-log` 0.1.0; the official `@strapi/provider-audit-logs-local` is the Enterprise provider for Strapi 4 and does nothing in CE.
+
+- Logs content create/update/delete/publish/unpublish (`api::*`), media and media folders, Users & Permissions users/roles, admin login (success/failure) and logout, into the `audit_logs` table with user, timestamp, IP, user agent, endpoint and a redacted JSON payload. Admin user invites/edits are logged too; failed logins show user `System` (the attempted email is in the payload, never the password).
+- **Who sees it:** Super Admin only. The plugin registers "View Audit Logs" / "Access Audit Log Details"; `src/utils/roles.ts` strips `plugin::audit-logs.*` from Editor and Author on every boot (it is in `FORBIDDEN`). Manual cleanup is Super Admin only (plugin built-in). Screen: admin menu "Audit Logs" (`/admin/plugins/audit-logs`).
+- **Redaction:** payload keys containing `password`, `token`, `jwt`, `authorization`, `cookie`, `session`, `secret`, `key`, `private` are stored as `[REDACTED]` (list in `config/plugins.ts`).
+- **Retention is off** (`deletion.enabled: false`): logs are kept forever. To switch it on, set in `config/plugins.ts` `deletion: { enabled: true, frequency: 'logAge', options: { value: 365, interval: 'day' } }` (or `frequency: 'logCount'`, `options: { value: 100000 }`) and redeploy; the cleanup job then runs daily at midnight.
+- **Import runner:** `scripts/import/run.mjs` sets `AUDIT_LOGS_ENABLED=false` for its own process, so an import writes no rows (otherwise one row with the full document per imported entry). Editing in the admin is always logged. Set `AUDIT_LOGS_ENABLED=false` in the environment to disable the plugin entirely.
+
 ## Backend API token
 
 One **read-only** token, created by hand in the admin (nothing is auto-created, so no token value ever touches the repo, `.env` or logs):

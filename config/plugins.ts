@@ -35,6 +35,18 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Plugin =>
   const s3 =
     bucket && accessKeyId && secretAccessKey ? { bucket, accessKeyId, secretAccessKey } : undefined;
   return {
+    // Audit trail (cms M2.7): content create/update/delete/publish/unpublish, media, users, admin login/logout.
+    // Retention is OFF: logs are kept forever. To switch on later, set deletion to
+    // { enabled: true, frequency: 'logAge', options: { value: 365, interval: 'day' } } (or 'logCount') and redeploy.
+    // AUDIT_LOGS_ENABLED=false turns it off for one process; the import runner does that to avoid one row per imported doc.
+    'audit-logs': {
+      enabled: true,
+      config: {
+        enabled: env.bool('AUDIT_LOGS_ENABLED', true),
+        deletion: { enabled: false },
+        redactedValues: ['password', 'token', 'jwt', 'authorization', 'cookie', 'session', 'secret', 'key', 'private'],
+      },
+    },
     // SMTP via nodemailer. With SMTP_HOST empty nothing is sent (jsonTransport discards the mail) instead of
     // the sendmail default, which warns at startup and cannot work in containers.
     email: {

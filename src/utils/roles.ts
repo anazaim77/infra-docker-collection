@@ -10,8 +10,8 @@ const CM = 'plugin::content-manager.explorer.';
 const CREATOR = 'admin::is-creator';
 // Site configuration: Editor edits it, Author may only read it (needed for the `sites` relation picker).
 export const CONFIG_TYPES = ['api::site.site'];
-// Settings areas neither Editor nor Author may hold (removed if someone adds them by hand).
-const FORBIDDEN = ['admin::api-tokens', 'admin::users', 'admin::roles', 'plugin::content-type-builder'];
+// Settings areas (and the Audit Logs plugin, Super Admin only, cms M2.7) neither Editor nor Author may hold (removed if someone adds them by hand).
+const FORBIDDEN = ['admin::api-tokens', 'admin::users', 'admin::roles', 'plugin::content-type-builder', 'plugin::audit-logs'];
 // Everyone sees every asset (imported files have no owner); editing an asset is limited to its uploader, and nobody
 // but Super Admin deletes (no assets.delete permission).
 const UPLOAD_ANY = ['plugin::upload.read', 'plugin::upload.configure-view', 'plugin::upload.assets.create', 'plugin::upload.assets.download', 'plugin::upload.assets.copy-link'];

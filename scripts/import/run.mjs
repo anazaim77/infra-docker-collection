@@ -27,6 +27,8 @@ if (/^(1|true)$/i.test(process.env.DATABASE_SSL ?? '') && !process.argv.includes
 }
 console.log(`target: ${process.env.DATABASE_HOST}:${process.env.DATABASE_PORT}/${process.env.DATABASE_NAME}`);
 
+// the audit-logs plugin would log every imported document (cms M2.7); config/plugins.ts reads this flag
+process.env.AUDIT_LOGS_ENABLED = 'false';
 const app = await createStrapi(await compileStrapi()).load();
 const legacy = makeLegacy();
 const report = makeReport();
