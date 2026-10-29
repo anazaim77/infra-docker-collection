@@ -37,6 +37,7 @@ Notes:
 - Local DB password defaults to `cms-local` (dev only); override with `LOCAL_DB_PASSWORD`.
 - `docker/mysql-init/*.sql` runs only when the MySQL volume is first created: it adds empty `legacy_drt` and `legacy_mtm` schemas for the content import (cms M4.1).
 - Uploads are stored in the `uploads` volume until the `UPLOAD_S3_*` keys are filled (cms M2.2); objects are public-read under `<bucket>/cms/`.
+- Responsive friendly upload is switched OFF once at first boot (cms M2.9, `src/utils/upload-settings.ts`): one image = one file, plus Strapi's admin `thumbnail_*` (always made). Settings -> Media Library can turn it back on; that choice is kept across restarts. The importer uploads through the same service, so it follows the setting.
 
 ## Legacy staging DBs (import development, cms M4)
 

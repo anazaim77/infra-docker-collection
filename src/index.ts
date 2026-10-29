@@ -4,6 +4,7 @@ import { ensureMediaFolders, registerMediaPrefixes } from './utils/media-folders
 import { registerInviteMail } from './utils/invite-mail';
 import { showVisibilityColumn, syncVisibility } from './utils/publish-rules';
 import { registerStatusSortFix } from './utils/status-sort';
+import { ensureUploadDefaults } from './utils/upload-settings';
 import { closePublicRole, dropDefaultTokens, ensureRoles } from './utils/roles';
 
 const LOCALES = [
@@ -111,6 +112,7 @@ export default {
     registerStatusSortFix(strapi);
     registerMediaPrefixes(strapi);
     await ensureMediaFolders(strapi);
+    await ensureUploadDefaults(strapi);
     await ensureLocales(strapi);
     await ensureSites(strapi);
     await hideLegacyFields(strapi);
