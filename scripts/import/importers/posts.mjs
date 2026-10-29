@@ -20,21 +20,36 @@ const make = ({ name, table, uid, id, catUid, folder, sites }) => ({
       const category = cats.get(x.Category_ID);
       if (!category) lossy(x, 'Category_ID', x.Category_ID, 'category not imported, relation left empty');
       const cover_image = await attachMedia(ctx, { table, row: x, id: x[id], columns: ['Picture'], folder });
-      let structured_data = null;
+      const faq_items = [];
       if (!blank(x.Schema)) {
-        try { structured_data = JSON.parse(x.Schema); } catch { lossy(x, 'Schema', null, 'invalid JSON, structured_data left empty'); }
+        let json;
+        try { json = JSON.parse(x.Schema); } catch { lossy(x, 'Schema', null, 'invalid JSON, faq_items left empty'); }
+        if (json !== undefined) {
+          const nodes = [json].flat().flatMap((n) => [n, ...(Array.isArray(n?.['@graph']) ? n['@graph'] : [])]);
+          const faqs = nodes.filter((n) => n?.['@type'] === 'FAQPage');
+          if (!faqs.length) lossy(x, 'Schema', String(x.Schema).slice(0, 200), 'not a FAQPage, not imported');
+          else {
+            const dropped = nodes.filter((n) => n?.['@type'] !== 'FAQPage' && !n?.['@graph']).map((n) => n?.['@type']);
+            if (dropped.length) lossy(x, 'Schema', dropped.join(','), 'non-FAQ JSON-LD nodes dropped (only FAQPage is imported)');
+          }
+          for (const q of faqs.flatMap((n) => [n.mainEntity].flat())) {
+            const question = text(q?.name), answer = text(q?.acceptedAnswer?.text);
+            if (question && answer) faq_items.push({ question, answer });
+            else lossy(x, 'Schema', JSON.stringify(q ?? null).slice(0, 200), 'FAQ entry without question or answer, skipped');
+          }
+        }
       }
+      r.faq_items += faq_items.length;
       const withEn = hasEn(x.Title_en) || !richBlank(x.Content_en);
       await upsert(ctx, table, {
         uid,
         legacyId: x[id],
-        ar: { title: x.Title_ar.trim(), slug: text(x.slug), content: await rich(ctx, x.Content_ar, o) },
+        ar: { title: x.Title_ar.trim(), slug: text(x.slug), content: await rich(ctx, x.Content_ar, o), faq_items },
         en: withEn ? { title: text(x.Title_en) ?? x.Title_ar.trim(), content: await rich(ctx, x.Content_en, o) } : null,
         shared: {
           public_id: publicId(ctx, x[id]),
           author: text(x.Author),
           tags: text(x.Tags),
-          structured_data,
           category: category ?? null,
           sort_order: x.Order_In_List ?? 0,
           ...(cover_image && { cover_image }),

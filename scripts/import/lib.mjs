@@ -10,7 +10,7 @@ export const SITES = {
 // Never selectable from the source (plan §1). Backs up the "explicit column list" rule.
 const SECRET_COLS = ['SMTP_Email', 'SMTP_Password', 'SMS_Details', 'app_api_token', 'Google_tag', 'GTag_manager'];
 
-const COUNTERS = ['source_rows', 'created', 'updated', 'skipped', 'missing_files', 'rewritten_images', 'attached_files', 'uploaded_files', 'unknown_html_tags', 'unpublished', 'removed_locales'];
+const COUNTERS = ['source_rows', 'created', 'updated', 'skipped', 'missing_files', 'rewritten_images', 'attached_files', 'uploaded_files', 'unknown_html_tags', 'unpublished', 'removed_locales', 'faq_items'];
 
 /** Report: one row of counters per `<site>.<legacy table>`. Importers do `report.row(site, table).created++`. */
 export function makeReport() {
