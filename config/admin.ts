@@ -1,4 +1,5 @@
 import type { Core } from '@strapi/strapi';
+import { signToken, typeOfUid } from '../src/utils/preview';
 
 const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Admin => ({
   auth: {
@@ -26,6 +27,21 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Admin => 
   },
   secrets: {
     encryptionKey: env('ENCRYPTION_KEY')!,
+  },
+  // cms M2.8: lightweight preview served by this CMS (src/api/preview). The handler runs inside the logged-in admin session and
+  // returns a 5-minute signed URL; PUBLIC_URL unset = same-origin relative URL. A separate PUBLIC_URL host is added to the admin frame-src.
+  preview: {
+    enabled: true,
+    config: {
+      ...(env('PUBLIC_URL', '') ? { allowedOrigins: [new URL(env('PUBLIC_URL')!).origin] } : {}),
+      async handler(uid: string, { documentId, locale, status }: { documentId: string; locale?: string; status?: string }) {
+        const type = typeOfUid(uid);
+        if (!type) return null; // no preview for this type
+        const token = signToken(env('ADMIN_JWT_SECRET')!, { t: type, d: documentId, l: locale || 'ar', s: status || 'draft' });
+        const base = (env('PUBLIC_URL', '') || '').replace(/\/+$/, '');
+        return `${base}/api/preview/${type}/${documentId}?token=${token}`;
+      },
+    },
   },
   flags: {
     nps: env.bool('FLAG_NPS', true),
