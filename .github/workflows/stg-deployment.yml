@@ -86,7 +86,7 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
 
   deploy:
-    timeout-minutes: 15
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: read
@@ -179,10 +179,10 @@ jobs:
           CMS_HOST_PORT: ${{ vars.CMS_HOST_PORT || '1337' }}
         run: |
           set -euo pipefail
-          # Strapi answers 204 on /_health. First boot on an empty DB syncs the whole schema (slow on TiDB), so allow ~10 min.
-          for i in $(seq 1 200); do
+          # Strapi answers 204 on /_health. First boot on an empty DB syncs the whole schema and runs core migrations (slow on TiDB: ~12 min seen on 2026-10-30), so allow ~20 min.
+          for i in $(seq 1 400); do
             code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${CMS_HOST_PORT}/_health" || true)
-            echo "Health attempt $i/200 -> HTTP $code"
+            echo "Health attempt $i/400 -> HTTP $code"
             if [ "$code" = "204" ]; then
               exit 0
             fi
