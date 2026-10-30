@@ -28,7 +28,9 @@ export function rewriteStatusSort(sql: string, bindings: unknown[] | undefined):
 }
 
 export function registerStatusSortFix(strapi: Core.Strapi) {
-  const conn: any = strapi.db.connection;
+  const conn: any = strapi.db?.connection;
+  // loud on purpose: a Strapi/Knex upgrade must not silently disable the fix (see status-sort.test.ts)
+  if (typeof conn?.raw !== 'function') throw new Error('status-sort fix: strapi.db.connection.raw not found, cannot register (cms M3.14)');
   const raw = conn.raw.bind(conn);
   Object.defineProperty(conn, 'raw', { // knex defines `raw` read-only
     configurable: true,
