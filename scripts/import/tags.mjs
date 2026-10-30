@@ -22,7 +22,7 @@ export async function tagIds(ctx, raw, lossy) {
   const docs = strapi.documents(TAG);
   ctx.tagMap ??= new Map((await docs.findMany({ fields: ['documentId', 'name'], limit: 100000 })).map((t) => [keyOf(t.name), t.documentId]));
   const { tags, empty } = splitTags(raw);
-  if (empty && tags.length) lossy('Tags', String(raw).slice(0, 200), `${empty} empty token(s) ignored`);
+  if (empty) lossy('Tags', String(raw).slice(0, 200), `${empty} empty token(s) ignored`);
   const ids = [];
   for (const name of tags) {
     if (name.length > 255) { lossy('Tags', name.slice(0, 200), 'tag longer than 255 characters, skipped'); continue; }
