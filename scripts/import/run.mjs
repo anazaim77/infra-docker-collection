@@ -34,15 +34,13 @@ const legacy = makeLegacy();
 const report = makeReport();
 let failed = false;
 try {
-  // site is localized: relations to it need its row in the same locale, so give both sites an en row first
+  // site rows (ar + en, so `en` content rows can link them) are created on Strapi boot (src/index.ts ensureSites, cms M3.15)
   const siteDocs = app.documents('api::site.site');
   const ctxSites = {};
   for (const s of Object.values(SITES)) {
     const ar = await siteDocs.findFirst({ locale: 'ar', filters: { code: s.code } });
     if (!ar) throw new Error(`site ${s.code} missing (created on Strapi boot)`);
-    if (!(await siteDocs.findFirst({ locale: 'en', filters: { documentId: ar.documentId } }))) {
-      await siteDocs.update({ documentId: ar.documentId, locale: 'en', data: { code: ar.code, name: ar.name } });
-    }
+    if (!(await siteDocs.findFirst({ locale: 'en', filters: { documentId: ar.documentId } }))) throw new Error(`site ${s.code} has no en row (created on Strapi boot)`);
     ctxSites[s.code] = { ...s, documentId: ar.documentId };
   }
   for (const imp of importers) {

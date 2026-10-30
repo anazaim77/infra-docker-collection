@@ -86,6 +86,39 @@ export const isPublished = (status) => Number(status) === 1;
 /** `*_en` all blank -> no en locale row (plan §4). */
 export const hasEn = (...values) => values.some((v) => !blank(v));
 
+const COPY_TYPES = ['string', 'text', 'email', 'enumeration', 'integer', 'biginteger', 'float', 'decimal', 'boolean', 'date', 'datetime', 'time', 'json'];
+
+/**
+ * Strapi resolves a relation target in the locale of the row being written, whatever `localized` says on the attribute
+ * (cms M3.15: core `getRelationTargetLocale` when source and target types are localized). So an `en` row can only link
+ * targets (sites, categories, publisher, ...) that have an `en` row too. Give every such target without one an `en` row
+ * copied from its `ar` row (localized scalar fields, slug is regenerated), published when the `ar` row is.
+ * Returns the number of rows created.
+ */
+export async function ensureTargetLocale(strapi, uid, data, locale = 'en') {
+  let created = 0;
+  for (const [key, attr] of Object.entries(strapi.contentType(uid).attributes)) {
+    if (attr.type !== 'relation' || data[key] == null || !strapi.contentType(attr.target)?.pluginOptions?.i18n?.localized) continue;
+    const target = strapi.contentType(attr.target);
+    const docs = strapi.documents(attr.target);
+    const dp = target.options?.draftAndPublish;
+    for (const documentId of [data[key]].flat()) {
+      if (typeof documentId !== 'string') continue;
+      if (await docs.findFirst({ locale, ...(dp && { status: 'draft' }), filters: { documentId } })) continue;
+      const ar = await docs.findFirst({ locale: 'ar', ...(dp && { status: 'draft' }), filters: { documentId } });
+      if (!ar) continue;
+      const copy = {};
+      for (const [k, a] of Object.entries(target.attributes)) {
+        if (k !== 'slug' && COPY_TYPES.includes(a.type) && a.pluginOptions?.i18n?.localized !== false && ar[k] != null) copy[k] = ar[k];
+      }
+      await docs.update({ documentId, locale, ...(dp && { status: 'draft' }), data: copy });
+      if (dp && (await docs.findFirst({ locale: 'ar', status: 'published', filters: { documentId } }))) await docs.publish({ documentId, locale });
+      created++;
+    }
+  }
+  return created;
+}
+
 /**
  * Idempotent upsert of one legacy row (= one document, `ar` + optional `en` locale row).
  * Lookup: `legacyField = legacyId` AND `sites` contains `site`. Found -> update, else create.
@@ -125,8 +158,11 @@ export async function upsert(ctx, table, { uid, legacyId, ar, en = null, shared 
     documentId = created.documentId;
     row.created++;
   }
-  // update() creates the en row when missing; target site must already have an en row (ensureSiteLocales)
-  if (en) await docs.update({ documentId, locale: 'en', ...write, data: { ...withSite, ...en } });
+  // update() creates the en row when missing; relation targets need an en row first (ensureTargetLocale)
+  if (en) {
+    await ensureTargetLocale(strapi, uid, withSite);
+    await docs.update({ documentId, locale: 'en', ...write, data: { ...withSite, ...en } });
+  }
   else if (found && (await docs.findFirst({ locale: 'en', ...status, filters: { documentId } }))) {
     await docs.delete({ documentId, locale: 'en' }); // draft + published row of the stale locale
     row.removed_locales++;

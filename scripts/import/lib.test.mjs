@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dateOf, isPublished, makeReport, publicId, richBlank, upsert } from './lib.mjs';
+import { dateOf, ensureTargetLocale, isPublished, makeReport, publicId, richBlank, upsert } from './lib.mjs';
 
 test('richBlank: tags / nbsp / whitespace only is empty, text is not', () => {
   for (const v of [null, undefined, '', '  ', '<p>&nbsp;</p>', '<p> </p>\r\n']) assert.equal(richBlank(v), true, String(v));
@@ -33,7 +33,7 @@ function fakeStrapi(rows) {
     calls,
     strapi: {
       documents: () => docs,
-      contentType: () => ({ options: { draftAndPublish: true } }),
+      contentType: () => ({ options: { draftAndPublish: true }, attributes: {} }),
       db: { query: () => ({ count: async ({ where }) => rows.filter((r) => r.documentId === where.documentId && r.published).length }) },
     },
   };
@@ -75,4 +75,28 @@ test('upsert: publish true publishes all locales instead of unpublishing', async
 test('isPublished: only Status 1', () => {
   assert.equal(isPublished(1), true);
   for (const v of [0, 2, null, undefined, '']) assert.equal(isPublished(v), false, String(v));
+});
+
+test('ensureTargetLocale: copies ar row of a relation target that has no en row, skips non-localized targets', async () => {
+  const types = {
+    'api::blog.blog': { attributes: { category: { type: 'relation', target: 'api::cat.cat' }, tags: { type: 'relation', target: 'api::tag.tag' }, title: { type: 'string' } } },
+    'api::cat.cat': { pluginOptions: { i18n: { localized: true } }, options: { draftAndPublish: true }, attributes: {
+      name: { type: 'string' }, slug: { type: 'string' }, sort_order: { type: 'integer', pluginOptions: { i18n: { localized: false } } }, sites: { type: 'relation' } } },
+    'api::tag.tag': { attributes: {} },
+  };
+  const rows = [{ documentId: 'c1', locale: 'ar', status: 'draft', name: 'قسم', slug: 'qsm', sort_order: 3 }, { documentId: 'c1', locale: 'ar', status: 'published' }];
+  const calls = [];
+  const match = (r, { locale, status, filters }) => r.locale === locale && (!status || r.status === status) && r.documentId === filters.documentId;
+  const strapi = {
+    contentType: (u) => types[u],
+    documents: () => ({
+      findFirst: async (q) => rows.find((r) => match(r, q)) ?? null,
+      update: async (q) => { calls.push(['update', q]); rows.push({ documentId: q.documentId, locale: q.locale, status: 'draft' }); },
+      publish: async (q) => calls.push(['publish', q]),
+    }),
+  };
+  assert.equal(await ensureTargetLocale(strapi, 'api::blog.blog', { category: 'c1', tags: ['t1'] }), 1);
+  assert.deepEqual(calls[0][1].data, { name: 'قسم' }); // slug regenerated, non-localized and relation fields not copied
+  assert.equal(calls[1][0], 'publish');
+  assert.equal(await ensureTargetLocale(strapi, 'api::blog.blog', { category: 'c1' }), 0); // re-run: nothing to do
 });
