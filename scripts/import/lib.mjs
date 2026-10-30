@@ -84,6 +84,15 @@ export async function idMap(ctx, uid) {
  * Mini migration (cms M4.9, `--limit N`): the first N rows of an already id-ordered legacy list, plus every row `keep(x)` says must stay
  * (rows code/backend look up by id or code). No limit -> all rows. source_rows keeps counting the full list.
  */
+// --limit N / env LIMIT (cms M4.9): flag present -> its value must be a positive integer (never a silent full import); empty env = unset
+export function parseLimit(argv, env) {
+  const i = argv.indexOf('--limit');
+  const raw = i > -1 ? argv[i + 1] : env.LIMIT;
+  if (i === -1 && (raw === undefined || raw === '')) return undefined;
+  const n = /^[1-9][0-9]*$/.test(raw ?? '') ? Number(raw) : NaN;
+  if (!Number.isSafeInteger(n)) throw new Error(`--limit (or LIMIT) must be a positive integer, got "${raw ?? ''}"`);
+  return n;
+}
 export const limitRows = (ctx, rows, keep) => (ctx.limit ? rows.filter((x, i) => i < ctx.limit || keep?.(x)) : rows);
 
 /** Legacy `Status = 1` = published (cms M3.12). */

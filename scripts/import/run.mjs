@@ -4,7 +4,7 @@
 import { createRequire } from 'node:module';
 import all from './importers/index.mjs';
 import htmlCheck from './importers/html-check.mjs';
-import { SITES, makeLegacy, makeReport } from './lib.mjs';
+import { SITES, makeLegacy, makeReport, parseLimit } from './lib.mjs';
 
 // CJS entry on purpose: the ESM build of @strapi/strapi fails to load its lodash import under plain node
 const { createStrapi, compileStrapi } = createRequire(import.meta.url)('@strapi/strapi');
@@ -18,10 +18,8 @@ const importers = process.argv.includes('--check-html') ? [htmlCheck] : all;
 const only = arg('only')?.split(',');
 const onlySite = arg('site');
 if (onlySite && !SITES[onlySite]) throw new Error(`--site must be one of ${Object.keys(SITES).join(', ')}`);
-// --limit N (or LIMIT=N): mini migration, first N rows of each main-content table (cms M4.9); lookups stay complete
-const limitArg = arg('limit') ?? process.env.LIMIT;
-const limit = limitArg ? Number(limitArg) : undefined;
-if (limitArg && !(Number.isInteger(limit) && limit > 0)) throw new Error(`--limit must be a positive integer, got "${limitArg}"`);
+// --limit N (or LIMIT=N; empty env = unset, bad/missing flag value = error): mini migration, first N rows of each main-content table (cms M4.9); lookups stay complete
+const limit = parseLimit(process.argv, process.env);
 const unknown = (only ?? []).filter((n) => !importers.some((i) => i.name === n));
 if (unknown.length) throw new Error(`unknown importer(s): ${unknown.join(', ')}. Available: ${importers.map((i) => i.name).join(', ')}`);
 

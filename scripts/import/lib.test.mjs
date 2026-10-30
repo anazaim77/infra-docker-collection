@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dateOf, ensureTargetLocale, isPublished, limitRows, makeReport, publicId, richBlank, upsert } from './lib.mjs';
+import { dateOf, ensureTargetLocale, isPublished, limitRows, makeReport, parseLimit, publicId, richBlank, upsert } from './lib.mjs';
 
 test('richBlank: tags / nbsp / whitespace only is empty, text is not', () => {
   for (const v of [null, undefined, '', '  ', '<p>&nbsp;</p>', '<p> </p>\r\n']) assert.equal(richBlank(v), true, String(v));
@@ -107,4 +107,16 @@ test('limitRows: no limit keeps all, limit keeps first N plus looked-up rows in 
   assert.deepEqual(limitRows({ limit: 2 }, rows).map((x) => x.id), [1, 2]);
   assert.deepEqual(limitRows({ limit: 2 }, rows, (x) => x.id === 5 || x.id === 2).map((x) => x.id), [1, 2, 5]);
   assert.equal(limitRows({ limit: 10 }, rows).length, 6);
+});
+
+test('parseLimit: default full, valid N, and the flag never silently falls back to a full import', () => {
+  assert.equal(parseLimit([], {}), undefined);
+  assert.equal(parseLimit([], { LIMIT: '' }), undefined);
+  assert.equal(parseLimit([], { LIMIT: '3' }), 3);
+  assert.equal(parseLimit(['--limit', '5'], { LIMIT: '3' }), 5);
+  for (const argv of [['--limit'], ['--limit', ''], ['--limit', '--site', 'x'], ['--limit', '0'], ['--limit', '-1'], ['--limit', '2.5'], ['--limit', 'abc']]) {
+    assert.throws(() => parseLimit(argv, {}), /positive integer/, argv.join(' '));
+  }
+  assert.throws(() => parseLimit(['--limit'], { LIMIT: '3' }), /positive integer/);
+  for (const v of ['0', 'x', '1e2', ' 3']) assert.throws(() => parseLimit([], { LIMIT: v }), /positive integer/, v);
 });
