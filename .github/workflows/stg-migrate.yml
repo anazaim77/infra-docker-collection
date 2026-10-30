@@ -14,6 +14,10 @@ on:
         description: "Importer names, comma separated (empty = all), e.g. site,blog-category,blog"
         type: string
         default: ""
+      limit:
+        description: "Mini migration: first N rows per main table and site (empty = full import), e.g. 3"
+        type: string
+        default: ""
 
 concurrency:
   group: cms-staging-migrate
@@ -29,6 +33,7 @@ jobs:
         env:
           SITES: ${{ inputs.sites }}
           ONLY: ${{ inputs.only }}
+          LIMIT: ${{ inputs.limit }}
           LEGACY_MTM_DATABASE_URL: ${{ secrets.LEGACY_MTM_DATABASE_URL }}
           LEGACY_DRT_DATABASE_URL: ${{ secrets.LEGACY_DRT_DATABASE_URL }}
           LEGACY_MTM_FILES_BASE_URL: ${{ vars.LEGACY_MTM_FILES_BASE_URL }}
@@ -46,6 +51,10 @@ jobs:
           if [ -n "$ONLY" ]; then
             [[ "$ONLY" =~ ^[a-z0-9,-]+$ ]] || { echo "::error::invalid only list"; exit 1; }
             args+=(--only "$ONLY")
+          fi
+          if [ -n "$LIMIT" ]; then
+            [[ "$LIMIT" =~ ^[1-9][0-9]*$ ]] || { echo "::error::limit must be a positive integer"; exit 1; }
+            args+=(--limit "$LIMIT")
           fi
           [ -n "$LEGACY_MTM_DATABASE_URL$LEGACY_DRT_DATABASE_URL" ] || { echo "::error::Set LEGACY_MTM_DATABASE_URL / LEGACY_DRT_DATABASE_URL"; exit 1; }
           # Legacy values go in by name from this step's env, never on the command line. The runner prints the report.

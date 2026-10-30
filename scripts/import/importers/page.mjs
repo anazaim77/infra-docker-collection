@@ -1,10 +1,13 @@
 // page <- custome_pages (dr_tariq 9, motmaina 58) + Terms_Conditions_* of website_settings (one extra page per site).
 // Sections: a page whose `code` equals a custome_pages_categories.code gets that category's active child pages as repeatable `sections`
 // (exactly what backend PagesService.getPage does today). Every legacy row stays a page of its own too, so /pages/:id keeps resolving.
-import { blank, dateOf, hasEn, isPublished, publicId, rich, richBlank, text, upsert } from '../lib.mjs';
+import { blank, dateOf, hasEn, isPublished, limitRows, publicId, rich, richBlank, text, upsert } from '../lib.mjs';
 
 // `code` is unique across sites, so each site's Terms page gets its own: website-terms-and-conditions-motmaina / -dr_tariq
 const termsCode = (site) => `website-terms-and-conditions-${site.code}`;
+
+// dr_tariq pages the website/backend resolve by id (cms M4.9)
+const DRT_LOOKUP_IDS = [2, 4, 8, 9, 10, 11, 12, 13];
 
 export default {
   name: 'page',
@@ -16,9 +19,11 @@ export default {
       ? await legacy.select(site.code, 'custome_pages_categories', ['Category_ID', 'code'], 'ORDER BY Category_ID') : [];
     const r = report.row(site.code, 'custome_pages');
     r.source_rows = rows.length;
+    // mini migration: the first N pages plus the ones code/backend look up (dr_tariq fixed ids, motmaina pages with a `code`); sections still read the full list
+    const lookedUp = (x) => (site.code === 'dr_tariq' ? DRT_LOOKUP_IDS.includes(x.id) : !blank(x.code));
     const o = (id) => ({ table: 'custome_pages', folder: 'pages', legacyId: id });
 
-    for (const x of rows) {
+    for (const x of limitRows(ctx, rows, lookedUp)) {
       if (blank(x.title_ar)) { r.skipped++; report.lossy.push({ site: site.code, table: 'custome_pages', legacy_id: x.id, field: 'title_ar', value: null, reason: 'empty required title, row skipped' }); continue; }
       const cat = text(x.code) ? cats.find((c) => c.code === x.code) : null;
       const kids = cat ? rows.filter((k) => k.Category_ID === cat.Category_ID && k.status === 1) : [];

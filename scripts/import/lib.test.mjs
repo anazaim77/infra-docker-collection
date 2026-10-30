@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dateOf, ensureTargetLocale, isPublished, makeReport, publicId, richBlank, upsert } from './lib.mjs';
+import { dateOf, ensureTargetLocale, isPublished, limitRows, makeReport, publicId, richBlank, upsert } from './lib.mjs';
 
 test('richBlank: tags / nbsp / whitespace only is empty, text is not', () => {
   for (const v of [null, undefined, '', '  ', '<p>&nbsp;</p>', '<p> </p>\r\n']) assert.equal(richBlank(v), true, String(v));
@@ -99,4 +99,12 @@ test('ensureTargetLocale: copies ar row of a relation target that has no en row,
   assert.deepEqual(calls[0][1].data, { name: 'قسم' }); // slug regenerated, non-localized and relation fields not copied
   assert.equal(calls[1][0], 'publish');
   assert.equal(await ensureTargetLocale(strapi, 'api::blog.blog', { category: 'c1' }), 0); // re-run: nothing to do
+});
+
+test('limitRows: no limit keeps all, limit keeps first N plus looked-up rows in order (cms M4.9)', () => {
+  const rows = [1, 2, 3, 4, 5, 6].map((id) => ({ id }));
+  assert.equal(limitRows({}, rows).length, 6);
+  assert.deepEqual(limitRows({ limit: 2 }, rows).map((x) => x.id), [1, 2]);
+  assert.deepEqual(limitRows({ limit: 2 }, rows, (x) => x.id === 5 || x.id === 2).map((x) => x.id), [1, 2, 5]);
+  assert.equal(limitRows({ limit: 10 }, rows).length, 6);
 });

@@ -1,5 +1,5 @@
 // blog <- news (both DBs), news-item <- articles (motmaina only; dr_tariq's 2 articles are unused, Q4). Category relation set on every locale row.
-import { blank, dateOf, hasEn, idMap, isPublished, publicId, rich, richBlank, text, upsert } from '../lib.mjs';
+import { blank, dateOf, hasEn, idMap, isPublished, limitRows, publicId, rich, richBlank, text, upsert } from '../lib.mjs';
 import { attachMedia } from '../media.mjs';
 import { tagIds } from '../tags.mjs';
 
@@ -10,9 +10,10 @@ const make = ({ name, table, uid, id, catUid, folder, sites }) => ({
     const { site, legacy, report } = ctx;
     const have = await legacy.columns(site.code, table);
     const cols = [id, 'Title_ar', 'Title_en', 'Content_ar', 'Content_en', 'Author', 'Tags', 'Category_ID', 'Order_In_List', 'Picture', 'Status', 'TimeStamp', 'slug', 'Schema'].filter((c) => c === id || have.has(c));
-    const rows = await legacy.select(site.code, table, cols, `ORDER BY ${id}`);
+    const all = await legacy.select(site.code, table, cols, `ORDER BY ${id}`);
+    const rows = limitRows(ctx, all);
     const r = report.row(site.code, table);
-    r.source_rows = rows.length;
+    r.source_rows = all.length;
     const cats = await idMap(ctx, catUid);
     const lossy = (x, field, value, reason) => report.lossy.push({ site: site.code, table, legacy_id: x[id], field, value, reason });
     for (const x of rows) {

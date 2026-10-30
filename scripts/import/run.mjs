@@ -1,5 +1,5 @@
 // Import runner (cms M4.2): legacy MySQL -> Strapi Document Service. Run from the cms repo root.
-// Usage: node --env-file=.env scripts/import/run.mjs [--only site,blog-category] [--site motmaina|dr_tariq] [--check-html]
+// Usage: node --env-file=.env scripts/import/run.mjs [--only site,blog-category] [--site motmaina|dr_tariq] [--check-html] [--limit N]
 // Target Strapi DB = DATABASE_* env (override them for local runs, see README). Source = LEGACY_*_DATABASE_URL, read-only.
 import { createRequire } from 'node:module';
 import all from './importers/index.mjs';
@@ -18,6 +18,10 @@ const importers = process.argv.includes('--check-html') ? [htmlCheck] : all;
 const only = arg('only')?.split(',');
 const onlySite = arg('site');
 if (onlySite && !SITES[onlySite]) throw new Error(`--site must be one of ${Object.keys(SITES).join(', ')}`);
+// --limit N (or LIMIT=N): mini migration, first N rows of each main-content table (cms M4.9); lookups stay complete
+const limitArg = arg('limit') ?? process.env.LIMIT;
+const limit = limitArg ? Number(limitArg) : undefined;
+if (limitArg && !(Number.isInteger(limit) && limit > 0)) throw new Error(`--limit must be a positive integer, got "${limitArg}"`);
 const unknown = (only ?? []).filter((n) => !importers.some((i) => i.name === n));
 if (unknown.length) throw new Error(`unknown importer(s): ${unknown.join(', ')}. Available: ${importers.map((i) => i.name).join(', ')}`);
 
@@ -48,14 +52,14 @@ try {
     for (const code of imp.sites ?? Object.keys(SITES)) {
       if (onlySite && onlySite !== code) continue;
       console.log(`== ${imp.name} [${code}]`);
-      await imp.run({ strapi: app, legacy, report, site: ctxSites[code] });
+      await imp.run({ strapi: app, legacy, report, site: ctxSites[code], limit });
     }
   }
 } catch (e) {
   failed = true;
   console.error(e);
 } finally {
-  console.log('\nREPORT');
+  console.log(`\nREPORT${limit ? ` limit=${limit}` : ''}`);
   console.table(report.rows);
   console.log(JSON.stringify(report.rows));
   if (report.media) console.log('MEDIA PER COLUMN', JSON.stringify(report.media));

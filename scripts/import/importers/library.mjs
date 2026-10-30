@@ -1,6 +1,6 @@
 // dr_tariq: video-program <- library, video-episode <- library_lessons. motmaina: consultation-library <- library (Thumbnail and Section_ID not carried).
 // Relations (category, program) set on every locale row.
-import { blank, dateOf, hasEn, idMap, isPublished, publicId, rich, richBlank, text, upsert } from '../lib.mjs';
+import { blank, dateOf, hasEn, idMap, isPublished, limitRows, publicId, rich, richBlank, text, upsert } from '../lib.mjs';
 import { attachMedia } from '../media.mjs';
 
 const program = {
@@ -8,9 +8,10 @@ const program = {
   sites: ['dr_tariq'],
   async run(ctx) {
     const { site, legacy, report } = ctx;
-    const rows = await legacy.select(site.code, 'library', ['ID', 'Title_ar', 'Title_en', 'Content_ar', 'Content_en', 'Author', 'Category_ID', 'Order_In_List', 'Picture', 'Status', 'TimeStamp'], 'ORDER BY ID');
+    const all = await legacy.select(site.code, 'library', ['ID', 'Title_ar', 'Title_en', 'Content_ar', 'Content_en', 'Author', 'Category_ID', 'Order_In_List', 'Picture', 'Status', 'TimeStamp'], 'ORDER BY ID');
+    const rows = limitRows(ctx, all);
     const r = report.row(site.code, 'library');
-    r.source_rows = rows.length;
+    r.source_rows = all.length;
     const cats = await idMap(ctx, 'api::video-category.video-category');
     for (const x of rows) {
       if (blank(x.Title_ar)) { r.skipped++; report.lossy.push({ site: site.code, table: 'library', legacy_id: x.ID, field: 'Title_ar', value: null, reason: 'empty required title, row skipped' }); continue; }
@@ -40,7 +41,10 @@ const episode = {
     const r = report.row(site.code, 'library_lessons');
     r.source_rows = rows.length;
     const programs = await idMap(ctx, 'api::video-program.video-program');
-    for (const x of rows) {
+    // mini migration: the first N episodes of each imported program, none of the others
+    const perProgram = new Map();
+    const mini = (x) => programs.has(x.Library_ID) && perProgram.set(x.Library_ID, (perProgram.get(x.Library_ID) ?? 0) + 1).get(x.Library_ID) <= ctx.limit;
+    for (const x of ctx.limit ? rows.filter(mini) : rows) {
       const lossy = (field, value, reason) => report.lossy.push({ site: site.code, table: 'library_lessons', legacy_id: x.ID, field, value, reason });
       if (blank(x.Name_ar)) { r.skipped++; lossy('Name_ar', null, 'empty required title, row skipped'); continue; }
       const program = programs.get(x.Library_ID);
@@ -63,9 +67,10 @@ const consultation = {
   sites: ['motmaina'],
   async run(ctx) {
     const { site, legacy, report } = ctx;
-    const rows = await legacy.select(site.code, 'library', ['ID', 'Title_ar', 'Title_en', 'Content_ar', 'Content_en', 'Author', 'Category_ID', 'Order_In_List', 'Picture', 'Status', 'TimeStamp'], 'ORDER BY ID');
+    const all = await legacy.select(site.code, 'library', ['ID', 'Title_ar', 'Title_en', 'Content_ar', 'Content_en', 'Author', 'Category_ID', 'Order_In_List', 'Picture', 'Status', 'TimeStamp'], 'ORDER BY ID');
+    const rows = limitRows(ctx, all);
     const r = report.row(site.code, 'library');
-    r.source_rows = rows.length;
+    r.source_rows = all.length;
     const cats = await idMap(ctx, 'api::consultation-library-category.consultation-library-category');
     for (const x of rows) {
       if (blank(x.Title_ar)) { r.skipped++; report.lossy.push({ site: site.code, table: 'library', legacy_id: x.ID, field: 'Title_ar', value: null, reason: 'empty required title, row skipped' }); continue; }

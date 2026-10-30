@@ -1,6 +1,6 @@
 // banner <- website_slider only. Website_Slider / Mobile_Slider flags -> placement home-web / home-mobile; a slide with both flags becomes two banners
 // (placement is required and single-valued). Categories are not migrated.
-import { blank, dateOf, hasEn, isPublished, text, upsert } from '../lib.mjs';
+import { blank, dateOf, hasEn, isPublished, limitRows, text, upsert } from '../lib.mjs';
 import { attachMedia } from '../media.mjs';
 
 const PLACEMENTS = [['Website_Slider', 'home-web'], ['Mobile_Slider', 'home-mobile']];
@@ -10,10 +10,11 @@ export default {
   async run(ctx) {
     const { site, legacy, report } = ctx;
     const have = await legacy.columns(site.code, 'website_slider');
-    const rows = await legacy.select(site.code, 'website_slider', ['Slide_ID', 'Title_ar', 'Title_en', 'SubTitle_ar', 'SubTitle_en', 'Slide_Caption_ar', 'Slide_Caption_en',
+    const all = await legacy.select(site.code, 'website_slider', ['Slide_ID', 'Title_ar', 'Title_en', 'SubTitle_ar', 'SubTitle_en', 'Slide_Caption_ar', 'Slide_Caption_en',
       'Slide_Image', 'Slide_Image_Phone', 'Target_Link', 'Order_In_List', 'Status', 'Date', ...['Website_Slider', 'Mobile_Slider'].filter((c) => have.has(c))], 'ORDER BY Slide_ID');
+    const rows = limitRows(ctx, all);
     const r = report.row(site.code, 'website_slider');
-    r.source_rows = rows.length;
+    r.source_rows = all.length;
     for (const x of rows) {
       // dr_tariq's table has no flags: every slide is the home hero (web)
       const places = have.has('Website_Slider') ? PLACEMENTS.filter(([c]) => x[c] === 1).map(([, p]) => p) : ['home-web'];

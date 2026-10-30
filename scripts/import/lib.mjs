@@ -80,6 +80,12 @@ export async function idMap(ctx, uid) {
   return new Map(rows.map((r) => [r[site.legacyField], r.documentId]));
 }
 
+/**
+ * Mini migration (cms M4.9, `--limit N`): the first N rows of an already id-ordered legacy list, plus every row `keep(x)` says must stay
+ * (rows code/backend look up by id or code). No limit -> all rows. source_rows keeps counting the full list.
+ */
+export const limitRows = (ctx, rows, keep) => (ctx.limit ? rows.filter((x, i) => i < ctx.limit || keep?.(x)) : rows);
+
 /** Legacy `Status = 1` = published (cms M3.12). */
 export const isPublished = (status) => Number(status) === 1;
 

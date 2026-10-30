@@ -1,5 +1,5 @@
 // book <- dr_tariq services (+ publishers via services_bookstore, only publishers 2 and 4 exist). ar only: Title_en values are junk (decided).
-import { blank, dateOf, idMap, isPublished, rich, text, upsert } from '../lib.mjs';
+import { blank, dateOf, idMap, isPublished, limitRows, rich, text, upsert } from '../lib.mjs';
 import { attachMedia } from '../media.mjs';
 
 export default {
@@ -7,10 +7,11 @@ export default {
   sites: ['dr_tariq'],
   async run(ctx) {
     const { site, legacy, report } = ctx;
-    const rows = await legacy.select(site.code, 'services', ['Service_ID', 'Title_ar', 'Content_ar', 'Link', 'Icon', 'Original_Img', 'Order_In_List', 'Status', 'Date'], 'ORDER BY Service_ID');
+    const all = await legacy.select(site.code, 'services', ['Service_ID', 'Title_ar', 'Content_ar', 'Link', 'Icon', 'Original_Img', 'Order_In_List', 'Status', 'Date'], 'ORDER BY Service_ID');
+    const rows = limitRows(ctx, all);
     const links = await legacy.select(site.code, 'services_bookstore', ['Service_ID', 'Client_ID'], 'ORDER BY ID');
     const r = report.row(site.code, 'services');
-    r.source_rows = rows.length;
+    r.source_rows = all.length;
     const pubs = await idMap(ctx, 'api::publisher.publisher');
     for (const x of rows) {
       if (blank(x.Title_ar)) { r.skipped++; report.lossy.push({ site: site.code, table: 'services', legacy_id: x.Service_ID, field: 'Title_ar', value: null, reason: 'empty required title, row skipped' }); continue; }

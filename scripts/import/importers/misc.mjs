@@ -1,5 +1,5 @@
 // dr_tariq only: album <- albums, achievement <- counting, page `about` <- aboutus.
-import { blank, dateOf, hasEn, isPublished, rich, text, upsert } from '../lib.mjs';
+import { blank, dateOf, hasEn, isPublished, limitRows, rich, text, upsert } from '../lib.mjs';
 import { attachMedia } from '../media.mjs';
 
 const album = {
@@ -7,9 +7,10 @@ const album = {
   sites: ['dr_tariq'],
   async run(ctx) {
     const { site, legacy, report } = ctx;
-    const rows = await legacy.select(site.code, 'albums', ['Album_ID', 'Title_ar', 'Title_en', 'Subtitle_ar', 'Subtitle_en', 'Content_ar', 'Content_en', 'Original_Img', 'Thumbnail', 'Order_In_List', 'Status', 'Date'], 'ORDER BY Album_ID');
+    const all = await legacy.select(site.code, 'albums', ['Album_ID', 'Title_ar', 'Title_en', 'Subtitle_ar', 'Subtitle_en', 'Content_ar', 'Content_en', 'Original_Img', 'Thumbnail', 'Order_In_List', 'Status', 'Date'], 'ORDER BY Album_ID');
+    const rows = limitRows(ctx, all);
     const r = report.row(site.code, 'albums');
-    r.source_rows = rows.length;
+    r.source_rows = all.length;
     for (const x of rows) {
       if (blank(x.Title_ar)) { r.skipped++; report.lossy.push({ site: site.code, table: 'albums', legacy_id: x.Album_ID, field: 'Title_ar', value: null, reason: 'empty required title, row skipped' }); continue; }
       const image = await attachMedia(ctx, { table: 'albums', row: x, id: x.Album_ID, columns: ['Original_Img', 'Thumbnail'], folder: 'albums' });
@@ -32,9 +33,10 @@ const achievement = {
   sites: ['dr_tariq'],
   async run(ctx) {
     const { site, legacy, report } = ctx;
-    const rows = await legacy.select(site.code, 'counting', ['ID', 'Title_ar', 'Icon', 'Total', 'Status', 'created_at'], 'ORDER BY ID');
+    const all = await legacy.select(site.code, 'counting', ['ID', 'Title_ar', 'Icon', 'Total', 'Status', 'created_at'], 'ORDER BY ID');
+    const rows = limitRows(ctx, all);
     const r = report.row(site.code, 'counting');
-    r.source_rows = rows.length;
+    r.source_rows = all.length;
     for (const x of rows) {
       if (blank(x.Title_ar)) { r.skipped++; report.lossy.push({ site: site.code, table: 'counting', legacy_id: x.ID, field: 'Title_ar', value: null, reason: 'empty required title, row skipped' }); continue; }
       const total = text(x.Total);
