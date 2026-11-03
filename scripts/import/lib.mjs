@@ -75,7 +75,7 @@ export async function idMap(ctx, uid) {
   const { site, strapi } = ctx;
   const rows = await strapi.documents(uid).findMany({
     locale: 'ar', status: 'draft', fields: ['documentId', site.legacyField], limit: 100000,
-    filters: { sites: { documentId: site.documentId } },
+    filters: { site: site.code },
   });
   return new Map(rows.map((r) => [r[site.legacyField], r.documentId]));
 }
@@ -106,7 +106,7 @@ const COPY_TYPES = ['string', 'text', 'email', 'enumeration', 'integer', 'bigint
 /**
  * Strapi resolves a relation target in the locale of the row being written, whatever `localized` says on the attribute
  * (cms M3.15: core `getRelationTargetLocale` when source and target types are localized). So an `en` row can only link
- * targets (sites, categories, publisher, ...) that have an `en` row too. Give every such target without one an `en` row
+ * targets (categories, publisher, ...) that have an `en` row too. Give every such target without one an `en` row
  * copied from its `ar` row (localized scalar fields, slug is regenerated), published when the `ar` row is.
  * Returns the number of rows created.
  */
@@ -136,7 +136,7 @@ export async function ensureTargetLocale(strapi, uid, data, locale = 'en') {
 
 /**
  * Idempotent upsert of one legacy row (= one document, `ar` + optional `en` locale row).
- * Lookup: `legacyField = legacyId` AND `sites` contains `site`. Found -> update, else create.
+ * Lookup: `legacyField = legacyId` AND `site` = the importing site's code. Found -> update, else create.
  *   ar, en : localized fields per locale (en omitted/null -> no en row)
  *   shared : fields written on every locale row (relations are NOT copied between locales by Strapi, M3.4 note)
  *   date : legacy TimeStamp/Date -> `published_date` (createdAt / updatedAt / publishedAt keep their system meaning, cms M3.8)
@@ -153,12 +153,12 @@ export async function upsert(ctx, table, { uid, legacyId, ar, en = null, shared 
   const dp = strapi.contentType(uid).options?.draftAndPublish;
   // draft rows always exist, published rows do not for drafts -> look up the draft or a draft-only document is duplicated
   const status = dp ? { status: 'draft' } : {};
-  const withSite = { ...shared, ...(legacyId != null && { [site.legacyField]: legacyId }), sites: [site.documentId], ...(date && { published_date: date }) };
+  const withSite = { ...shared, ...(legacyId != null && { [site.legacyField]: legacyId }), site: site.code, ...(date && { published_date: date }) };
 
   const found = await docs.findFirst({
     locale: 'ar',
     ...status,
-    filters: { ...(match ?? { [site.legacyField]: legacyId }), sites: { documentId: site.documentId } },
+    filters: { ...(match ?? { [site.legacyField]: legacyId }), site: site.code },
   });
   const write = dp ? { status: 'draft' } : {};
 

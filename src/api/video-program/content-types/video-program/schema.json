@@ -121,10 +121,13 @@
       "target": "api::video-episode.video-episode",
       "mappedBy": "program"
     },
-    "sites": {
-      "type": "relation",
-      "relation": "manyToMany",
-      "target": "api::site.site",
+    "site": {
+      "type": "enumeration",
+      "enum": [
+        "motmaina",
+        "dr_tariq"
+      ],
+      "required": true,
       "pluginOptions": {
         "i18n": {
           "localized": false

@@ -498,7 +498,8 @@ export interface ApiAchievementAchievement extends Struct.CollectionTypeSchema {
         };
       }>;
     publishedAt: Schema.Attribute.DateTime;
-    sites: Schema.Attribute.Relation<'manyToMany', 'api::site.site'> &
+    site: Schema.Attribute.Enumeration<['motmaina', 'dr_tariq']> &
+      Schema.Attribute.Required &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
           localized: false;
@@ -527,6 +528,13 @@ export interface ApiAchievementAchievement extends Struct.CollectionTypeSchema {
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    visibility: Schema.Attribute.Enumeration<['scheduled', 'live']> &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: false;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'live'>;
   };
 }
 
@@ -582,7 +590,8 @@ export interface ApiAlbumAlbum extends Struct.CollectionTypeSchema {
         };
       }>;
     publishedAt: Schema.Attribute.DateTime;
-    sites: Schema.Attribute.Relation<'manyToMany', 'api::site.site'> &
+    site: Schema.Attribute.Enumeration<['motmaina', 'dr_tariq']> &
+      Schema.Attribute.Required &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
           localized: false;
@@ -611,6 +620,13 @@ export interface ApiAlbumAlbum extends Struct.CollectionTypeSchema {
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    visibility: Schema.Attribute.Enumeration<['scheduled', 'live']> &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: false;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'live'>;
   };
 }
 
@@ -685,7 +701,8 @@ export interface ApiBannerBanner extends Struct.CollectionTypeSchema {
         };
       }>;
     publishedAt: Schema.Attribute.DateTime;
-    sites: Schema.Attribute.Relation<'manyToMany', 'api::site.site'> &
+    site: Schema.Attribute.Enumeration<['motmaina', 'dr_tariq']> &
+      Schema.Attribute.Required &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
           localized: false;
@@ -714,6 +731,13 @@ export interface ApiBannerBanner extends Struct.CollectionTypeSchema {
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    visibility: Schema.Attribute.Enumeration<['scheduled', 'live']> &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: false;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'live'>;
   };
 }
 
@@ -763,7 +787,8 @@ export interface ApiBlogCategoryBlogCategory
       }>;
     posts: Schema.Attribute.Relation<'oneToMany', 'api::blog.blog'>;
     publishedAt: Schema.Attribute.DateTime;
-    sites: Schema.Attribute.Relation<'manyToMany', 'api::site.site'> &
+    site: Schema.Attribute.Enumeration<['motmaina', 'dr_tariq']> &
+      Schema.Attribute.Required &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
           localized: false;
@@ -876,7 +901,8 @@ export interface ApiBlogBlog extends Struct.CollectionTypeSchema {
         };
       }>;
     publishedAt: Schema.Attribute.DateTime;
-    sites: Schema.Attribute.Relation<'manyToMany', 'api::site.site'> &
+    site: Schema.Attribute.Enumeration<['motmaina', 'dr_tariq']> &
+      Schema.Attribute.Required &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
           localized: false;
@@ -897,7 +923,7 @@ export interface ApiBlogBlog extends Struct.CollectionTypeSchema {
         };
       }> &
       Schema.Attribute.DefaultTo<0>;
-    tags: Schema.Attribute.Text &
+    tags: Schema.Attribute.Relation<'manyToMany', 'api::tag.tag'> &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
           localized: false;
@@ -913,6 +939,13 @@ export interface ApiBlogBlog extends Struct.CollectionTypeSchema {
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    visibility: Schema.Attribute.Enumeration<['scheduled', 'live']> &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: false;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'live'>;
   };
 }
 
@@ -983,7 +1016,8 @@ export interface ApiBookBook extends Struct.CollectionTypeSchema {
           localized: false;
         };
       }>;
-    sites: Schema.Attribute.Relation<'manyToMany', 'api::site.site'> &
+    site: Schema.Attribute.Enumeration<['motmaina', 'dr_tariq']> &
+      Schema.Attribute.Required &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
           localized: false;
@@ -1013,6 +1047,13 @@ export interface ApiBookBook extends Struct.CollectionTypeSchema {
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    visibility: Schema.Attribute.Enumeration<['scheduled', 'live']> &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: false;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'live'>;
   };
 }
 
@@ -1059,7 +1100,8 @@ export interface ApiConsultationLibraryCategoryConsultationLibraryCategory
         };
       }>;
     publishedAt: Schema.Attribute.DateTime;
-    sites: Schema.Attribute.Relation<'manyToMany', 'api::site.site'> &
+    site: Schema.Attribute.Enumeration<['motmaina', 'dr_tariq']> &
+      Schema.Attribute.Required &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
           localized: false;
@@ -1156,7 +1198,8 @@ export interface ApiConsultationLibraryConsultationLibrary
         };
       }>;
     publishedAt: Schema.Attribute.DateTime;
-    sites: Schema.Attribute.Relation<'manyToMany', 'api::site.site'> &
+    site: Schema.Attribute.Enumeration<['motmaina', 'dr_tariq']> &
+      Schema.Attribute.Required &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
           localized: false;
@@ -1187,6 +1230,13 @@ export interface ApiConsultationLibraryConsultationLibrary
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    visibility: Schema.Attribute.Enumeration<['scheduled', 'live']> &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: false;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'live'>;
   };
 }
 
@@ -1236,7 +1286,8 @@ export interface ApiNewsCategoryNewsCategory
       }>;
     posts: Schema.Attribute.Relation<'oneToMany', 'api::news-item.news-item'>;
     publishedAt: Schema.Attribute.DateTime;
-    sites: Schema.Attribute.Relation<'manyToMany', 'api::site.site'> &
+    site: Schema.Attribute.Enumeration<['motmaina', 'dr_tariq']> &
+      Schema.Attribute.Required &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
           localized: false;
@@ -1352,7 +1403,8 @@ export interface ApiNewsItemNewsItem extends Struct.CollectionTypeSchema {
         };
       }>;
     publishedAt: Schema.Attribute.DateTime;
-    sites: Schema.Attribute.Relation<'manyToMany', 'api::site.site'> &
+    site: Schema.Attribute.Enumeration<['motmaina', 'dr_tariq']> &
+      Schema.Attribute.Required &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
           localized: false;
@@ -1373,7 +1425,7 @@ export interface ApiNewsItemNewsItem extends Struct.CollectionTypeSchema {
         };
       }> &
       Schema.Attribute.DefaultTo<0>;
-    tags: Schema.Attribute.Text &
+    tags: Schema.Attribute.Relation<'manyToMany', 'api::tag.tag'> &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
           localized: false;
@@ -1389,6 +1441,13 @@ export interface ApiNewsItemNewsItem extends Struct.CollectionTypeSchema {
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    visibility: Schema.Attribute.Enumeration<['scheduled', 'live']> &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: false;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'live'>;
   };
 }
 
@@ -1482,7 +1541,8 @@ export interface ApiPagePage extends Struct.CollectionTypeSchema {
           localized: true;
         };
       }>;
-    sites: Schema.Attribute.Relation<'manyToMany', 'api::site.site'> &
+    site: Schema.Attribute.Enumeration<['motmaina', 'dr_tariq']> &
+      Schema.Attribute.Required &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
           localized: false;
@@ -1505,6 +1565,13 @@ export interface ApiPagePage extends Struct.CollectionTypeSchema {
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    visibility: Schema.Attribute.Enumeration<['scheduled', 'live']> &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: false;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'live'>;
   };
 }
 
@@ -1553,7 +1620,8 @@ export interface ApiPublisherPublisher extends Struct.CollectionTypeSchema {
         };
       }>;
     publishedAt: Schema.Attribute.DateTime;
-    sites: Schema.Attribute.Relation<'manyToMany', 'api::site.site'> &
+    site: Schema.Attribute.Enumeration<['motmaina', 'dr_tariq']> &
+      Schema.Attribute.Required &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
           localized: false;
@@ -1688,6 +1756,41 @@ export interface ApiSiteSite extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiTagTag extends Struct.CollectionTypeSchema {
+  collectionName: 'tags';
+  info: {
+    displayName: 'Tag';
+    pluralName: 'tags';
+    singularName: 'tag';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    i18n: {
+      localized: false;
+    };
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<'oneToMany', 'api::tag.tag'> &
+      Schema.Attribute.Private;
+    name: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.Unique &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 255;
+      }>;
+    publishedAt: Schema.Attribute.DateTime;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiVideoCategoryVideoCategory
   extends Struct.CollectionTypeSchema {
   collectionName: 'video_categories';
@@ -1731,7 +1834,8 @@ export interface ApiVideoCategoryVideoCategory
       'api::video-program.video-program'
     >;
     publishedAt: Schema.Attribute.DateTime;
-    sites: Schema.Attribute.Relation<'manyToMany', 'api::site.site'> &
+    site: Schema.Attribute.Enumeration<['motmaina', 'dr_tariq']> &
+      Schema.Attribute.Required &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
           localized: false;
@@ -1803,7 +1907,8 @@ export interface ApiVideoEpisodeVideoEpisode
         };
       }>;
     publishedAt: Schema.Attribute.DateTime;
-    sites: Schema.Attribute.Relation<'manyToMany', 'api::site.site'> &
+    site: Schema.Attribute.Enumeration<['motmaina', 'dr_tariq']> &
+      Schema.Attribute.Required &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
           localized: false;
@@ -1832,6 +1937,13 @@ export interface ApiVideoEpisodeVideoEpisode
           localized: false;
         };
       }>;
+    visibility: Schema.Attribute.Enumeration<['scheduled', 'live']> &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: false;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'live'>;
   };
 }
 
@@ -1917,7 +2029,8 @@ export interface ApiVideoProgramVideoProgram
         };
       }>;
     publishedAt: Schema.Attribute.DateTime;
-    sites: Schema.Attribute.Relation<'manyToMany', 'api::site.site'> &
+    site: Schema.Attribute.Enumeration<['motmaina', 'dr_tariq']> &
+      Schema.Attribute.Required &
       Schema.Attribute.SetPluginOptions<{
         i18n: {
           localized: false;
@@ -1947,6 +2060,64 @@ export interface ApiVideoProgramVideoProgram
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
+    visibility: Schema.Attribute.Enumeration<['scheduled', 'live']> &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: false;
+        };
+      }> &
+      Schema.Attribute.DefaultTo<'live'>;
+  };
+}
+
+export interface PluginAuditLogsLog extends Struct.CollectionTypeSchema {
+  collectionName: 'audit_logs';
+  info: {
+    description: 'Audit logs for tracking user actions';
+    displayName: 'Audit Log';
+    pluralName: 'logs';
+    singularName: 'log';
+  };
+  options: {
+    comment: '';
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    'content-manager': {
+      visible: false;
+    };
+    'content-type-builder': {
+      visible: false;
+    };
+  };
+  attributes: {
+    action: Schema.Attribute.String & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    date: Schema.Attribute.DateTime & Schema.Attribute.Required;
+    endpoint: Schema.Attribute.String;
+    ipAddress: Schema.Attribute.String;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'plugin::audit-logs.log'
+    > &
+      Schema.Attribute.Private;
+    method: Schema.Attribute.String;
+    payload: Schema.Attribute.JSON;
+    publishedAt: Schema.Attribute.DateTime;
+    requestBody: Schema.Attribute.JSON;
+    responseBody: Schema.Attribute.JSON;
+    statusCode: Schema.Attribute.Integer;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    user: Schema.Attribute.Relation<'manyToOne', 'admin::user'>;
+    userAgent: Schema.Attribute.Text;
+    userDisplayName: Schema.Attribute.String;
+    userEmail: Schema.Attribute.String;
+    userId: Schema.Attribute.Integer;
   };
 }
 
@@ -2474,9 +2645,11 @@ declare module '@strapi/strapi' {
       'api::page.page': ApiPagePage;
       'api::publisher.publisher': ApiPublisherPublisher;
       'api::site.site': ApiSiteSite;
+      'api::tag.tag': ApiTagTag;
       'api::video-category.video-category': ApiVideoCategoryVideoCategory;
       'api::video-episode.video-episode': ApiVideoEpisodeVideoEpisode;
       'api::video-program.video-program': ApiVideoProgramVideoProgram;
+      'plugin::audit-logs.log': PluginAuditLogsLog;
       'plugin::content-releases.release': PluginContentReleasesRelease;
       'plugin::content-releases.release-action': PluginContentReleasesReleaseAction;
       'plugin::i18n.locale': PluginI18NLocale;

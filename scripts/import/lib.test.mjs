@@ -21,9 +21,10 @@ test('dateOf: valid Date only', () => {
 // upsert against a fake Document Service: rows = [{ documentId, locale, published }]
 function fakeStrapi(rows) {
   const calls = [];
+  Object.defineProperties(calls, { lookups: { value: [] }, written: { value: [] } }); // non-enumerable: deepEqual(calls, ...) ignores them
   const docs = {
-    findFirst: async ({ locale, filters, status }) => rows.find((r) => r.locale === locale && (!filters?.documentId || r.documentId === filters.documentId) && status !== 'published') ?? null,
-    update: async (p) => { calls.push(['update', p.locale, p.status]); },
+    findFirst: async ({ locale, filters, status }) => (calls.lookups.push(filters), rows.find((r) => r.locale === locale && (!filters?.documentId || r.documentId === filters.documentId) && status !== 'published') ?? null),
+    update: async (p) => { calls.push(['update', p.locale, p.status]); calls.written.push(p.data); },
     create: async () => ({ documentId: 'new' }),
     delete: async ({ documentId, locale }) => { calls.push(['delete', locale]); rows.splice(0, rows.length, ...rows.filter((r) => !(r.documentId === documentId && r.locale === locale))); },
     publish: async ({ locale }) => { calls.push(['publish', locale]); },
@@ -51,6 +52,14 @@ test('upsert: published document ends up draft-only (all locales), writes are dr
   calls.length = 0;
   await upsert(ctx, 't', { uid: 'api::x.x', legacyId: 1, ar: {}, en: {} }); // already draft: nothing to unpublish
   assert.equal(calls.some((c) => c[0] === 'unpublish'), false);
+});
+
+test('upsert: lookup and writes carry the site enumeration value (cms M6.2)', async () => {
+  const { strapi, calls } = fakeStrapi([{ documentId: 'd1', locale: 'ar' }]);
+  await upsert(ctxOf(strapi), 't', { uid: 'api::x.x', legacyId: 7, ar: {} });
+  assert.deepEqual(calls.lookups[0], { legacy_motmaina_id: 7, site: 'motmaina' });
+  assert.equal(calls.written[0].site, 'motmaina');
+  assert.equal('sites' in calls.written[0], false);
 });
 
 test('upsert: stale en locale is removed when the source translation became empty', async () => {
@@ -81,7 +90,7 @@ test('ensureTargetLocale: copies ar row of a relation target that has no en row,
   const types = {
     'api::blog.blog': { attributes: { category: { type: 'relation', target: 'api::cat.cat' }, tags: { type: 'relation', target: 'api::tag.tag' }, title: { type: 'string' } } },
     'api::cat.cat': { pluginOptions: { i18n: { localized: true } }, options: { draftAndPublish: true }, attributes: {
-      name: { type: 'string' }, slug: { type: 'string' }, sort_order: { type: 'integer', pluginOptions: { i18n: { localized: false } } }, sites: { type: 'relation' } } },
+      name: { type: 'string' }, slug: { type: 'string' }, sort_order: { type: 'integer', pluginOptions: { i18n: { localized: false } } } } },
     'api::tag.tag': { attributes: {} },
   };
   const rows = [{ documentId: 'c1', locale: 'ar', status: 'draft', name: 'قسم', slug: 'qsm', sort_order: 3 }, { documentId: 'c1', locale: 'ar', status: 'published' }];

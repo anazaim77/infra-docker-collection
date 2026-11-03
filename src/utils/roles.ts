@@ -8,7 +8,7 @@ export type Perm = { action: string; subject?: string | null; properties?: any; 
 
 const CM = 'plugin::content-manager.explorer.';
 const CREATOR = 'admin::is-creator';
-// Site configuration: Editor edits it, Author may only read it (needed for the `sites` relation picker).
+// Site configuration: Editor edits it, Author may only read it.
 export const CONFIG_TYPES = ['api::site.site'];
 // Settings areas (and the Audit Logs plugin, Super Admin only, cms M2.7) neither Editor nor Author may hold (removed if someone adds them by hand).
 const FORBIDDEN = ['admin::api-tokens', 'admin::users', 'admin::roles', 'plugin::content-type-builder', 'plugin::audit-logs'];
@@ -25,7 +25,7 @@ export const keepDelete = (p: Perm) => !(p.action === CM + 'delete' && SUPER_DEL
 const key = (p: Perm) => `${p.action}|${p.subject ?? ''}`;
 
 // Author = Editor minus publish/delete, minus writes on site config; writes limited to own entries (Is creator).
-// Read is unconditional: Author must see categories/sites for relation pickers; editing stays own-only.
+// Read is unconditional: Author must see categories for relation pickers; editing stays own-only.
 export function authorFrom(editor: Perm[]): Perm[] {
   return editor.flatMap((p): Perm[] => {
     if (!p.action.startsWith(CM)) return [{ ...p, conditions: UPLOAD_OWN.includes(p.action) ? [CREATOR] : [] }];
