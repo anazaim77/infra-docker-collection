@@ -1,4 +1,5 @@
 import type { Core } from '@strapi/strapi';
+import { scrub } from '../src/utils/sentry-scrub';
 
 const allowedMediaTypes = [
   'image/*',
@@ -45,6 +46,15 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Plugin =>
         enabled: env.bool('AUDIT_LOGS_ENABLED', true),
         deletion: { enabled: false },
         redactedValues: ['password', 'token', 'jwt', 'authorization', 'cookie', 'session', 'secret', 'key', 'private'],
+      },
+    },
+    // Error reporting (server-side only). Empty SENTRY_DSN = plugin stays off (it logs one info line).
+    sentry: {
+      enabled: true,
+      config: {
+        dsn: val(env('SENTRY_DSN')) ?? null,
+        sendMetadata: true,
+        init: { environment: val(env('SENTRY_ENVIRONMENT')) ?? env('NODE_ENV', 'development'), beforeSend: scrub },
       },
     },
     // SMTP via nodemailer. With SMTP_HOST empty nothing is sent (jsonTransport discards the mail) instead of

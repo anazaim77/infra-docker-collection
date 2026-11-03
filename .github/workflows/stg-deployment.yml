@@ -141,6 +141,8 @@ jobs:
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
           SMTP_FROM: ${{ vars.SMTP_FROM }}
           SMTP_REPLY_TO: ${{ vars.SMTP_REPLY_TO }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          SENTRY_ENVIRONMENT: ${{ vars.SENTRY_ENVIRONMENT || 'staging' }}
           PUBLIC_URL: ${{ vars.PUBLIC_URL }}
           ADMIN_URL: ${{ vars.ADMIN_URL }}
         run: |

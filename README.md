@@ -150,6 +150,7 @@ Stop the Docker stack first (or change `STRAPI_HOST_PORT`), both use port 1337.
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE` | SMTP server for admin password-reset and admin invitation mail (cms M2.5; the copyable link in the admin UI stays as fallback). `SMTP_HOST` empty = nothing is sent. Port default 587; `SMTP_SECURE=true` for implicit TLS (port 465) |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | SMTP login (leave both empty for an open relay). New credentials only, never the legacy dr_tariq `SMTP_*` values |
 | `SMTP_FROM`, `SMTP_REPLY_TO` | Sender / reply-to address (reply-to defaults to from) |
+| `SENTRY_DSN`, `SENTRY_ENVIRONMENT` | Sentry error reporting via `@strapi/plugin-sentry` (server-side only; Authorization/cookie headers and request bodies are stripped). Empty DSN = off. Environment defaults to `NODE_ENV` |
 | `PUBLIC_URL` | Public base URL of the CMS (links in emails, e.g. `https://cms.example.com`). Empty = derived from host/port |
 | `ADMIN_URL` | Admin panel URL or path (own subdomain, e.g. `https://cms.example.com/admin`). Empty = `/admin`. Also the base of the admin invitation mail link (`/auth/register?registrationToken=...`, cms M2.5); needs an absolute `ADMIN_URL` or `PUBLIC_URL`; if neither is set no invitation mail is sent (warning in the log, the UI link still works) |
 | `SERVER_PROXY` | `true` behind a TLS-terminating proxy (staging/prod): Koa trusts `X-Forwarded-Proto`. Default `false` |
