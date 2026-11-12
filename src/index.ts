@@ -6,7 +6,7 @@ import { showVisibilityColumn, syncVisibility } from './utils/publish-rules';
 import { registerStatusSortFix } from './utils/status-sort';
 import { ensureUploadDefaults } from './utils/upload-settings';
 import { ensureSites } from './utils/sites';
-import { applyLabels, updateConf } from './utils/cm-config';
+import { applyLabels, applyLeadingRows, updateConf } from './utils/cm-config';
 import { closePublicRole, dropDefaultTokens, ensureRoles } from './utils/roles';
 
 const LOCALES = [
@@ -101,6 +101,17 @@ async function setFieldLabels(strapi: Core.Strapi) {
   for (const [uid, labels] of Object.entries(FIELD_LABELS)) await updateConf(strapi, uid, (c) => applyLabels(c, labels));
 }
 
+// Category forms: row 1 name + slug, row 2 sort order (schema order would show slug first and name near the end).
+const CATEGORY_ROWS = [[{ name: 'name', size: 6 }, { name: 'slug', size: 6 }], [{ name: 'sort_order', size: 4 }]];
+const LEADING_ROWS: Record<string, typeof CATEGORY_ROWS> = {
+  'api::blog-category.blog-category': CATEGORY_ROWS,
+  'api::news-category.news-category': CATEGORY_ROWS,
+};
+
+async function setLeadingRows(strapi: Core.Strapi) {
+  for (const [uid, rows] of Object.entries(LEADING_ROWS)) await updateConf(strapi, uid, (c) => applyLeadingRows(c, rows));
+}
+
 export default {
   register({ strapi }: { strapi: Core.Strapi }) {
     registerAutoFields(strapi);
@@ -117,6 +128,7 @@ export default {
     await hideLegacyFields(strapi);
     await setFieldHints(strapi);
     await setFieldLabels(strapi);
+    await setLeadingRows(strapi);
     await showVisibilityColumn(strapi);
     await syncVisibility(strapi); // backfill rows that predate `visibility`
     await ensureRoles(strapi);

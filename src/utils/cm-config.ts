@@ -23,3 +23,15 @@ export async function updateConf(strapi: Core.Strapi, uid: string, change: (conf
   const { settings, metadatas, layouts } = conf;
   await svc.updateConfiguration(ct, { settings, metadatas, layouts });
 }
+
+export type Row = { name: string; size: number }[];
+
+/** Puts `rows` first in the edit layout; the other fields keep their relative order (a row emptied by the move disappears). */
+export function applyLeadingRows(conf: any, rows: Row[]): boolean {
+  const moved = new Set(rows.flat().map((f) => f.name));
+  const rest = (conf.layouts.edit as Row[]).map((r) => r.filter((f) => !moved.has(f.name))).filter((r) => r.length);
+  const next = [...rows, ...rest];
+  if (JSON.stringify(next) === JSON.stringify(conf.layouts.edit)) return false;
+  conf.layouts.edit = next;
+  return true;
+}
