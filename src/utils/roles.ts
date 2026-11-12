@@ -19,7 +19,7 @@ const UPLOAD_OWN = ['plugin::upload.assets.update'];
 const UPLOAD = [...UPLOAD_ANY, ...UPLOAD_OWN];
 
 // Types only Super Admin may delete (cms M3.13: a deleted tag silently leaves every post that used it).
-export const SUPER_DELETE = ['api::tag.tag'];
+export const SUPER_DELETE = ['api::tag.tag', 'api::focus-keyword.focus-keyword', 'api::search-intent.search-intent']; // same reason for focus keyword / search intent (cms F3)
 export const keepDelete = (p: Perm) => !(p.action === CM + 'delete' && SUPER_DELETE.includes(p.subject as string));
 
 const key = (p: Perm) => `${p.action}|${p.subject ?? ''}`;

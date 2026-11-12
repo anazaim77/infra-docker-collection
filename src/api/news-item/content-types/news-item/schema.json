@@ -104,6 +104,26 @@
         }
       }
     },
+    "focus_keyword": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::focus-keyword.focus-keyword",
+      "pluginOptions": {
+        "i18n": {
+          "localized": false
+        }
+      }
+    },
+    "search_intent": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::search-intent.search-intent",
+      "pluginOptions": {
+        "i18n": {
+          "localized": false
+        }
+      }
+    },
     "faq_items": {
       "type": "component",
       "repeatable": true,

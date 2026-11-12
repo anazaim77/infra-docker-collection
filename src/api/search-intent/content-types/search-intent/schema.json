@@ -1,0 +1,25 @@
+{
+  "kind": "collectionType",
+  "collectionName": "search_intents",
+  "info": {
+    "singularName": "search-intent",
+    "pluralName": "search-intents",
+    "displayName": "Search intent"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "pluginOptions": {
+    "i18n": {
+      "localized": false
+    }
+  },
+  "attributes": {
+    "name": {
+      "type": "string",
+      "required": true,
+      "unique": true,
+      "maxLength": 255
+    }
+  }
+}

@@ -91,7 +91,7 @@ async function setFieldHints(strapi: Core.Strapi) {
 }
 
 // Admin labels (content-manager metadata). Blog and News forms must stay identical.
-const POST_LABELS = { medical_reference: 'Medical reference', references: 'References' };
+const POST_LABELS = { medical_reference: 'Medical reference', references: 'References', focus_keyword: 'Focus keyword', search_intent: 'Search intent' };
 const FIELD_LABELS: Record<string, Record<string, string>> = {
   'api::blog.blog': POST_LABELS,
   'api::news-item.news-item': POST_LABELS,
