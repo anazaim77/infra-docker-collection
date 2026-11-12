@@ -7,7 +7,7 @@ const album = {
   sites: ['dr_tariq'],
   async run(ctx) {
     const { site, legacy, report } = ctx;
-    const all = await legacy.select(site.code, 'albums', ['Album_ID', 'Title_ar', 'Title_en', 'Subtitle_ar', 'Subtitle_en', 'Content_ar', 'Content_en', 'Original_Img', 'Thumbnail', 'Order_In_List', 'Status', 'Date'], 'ORDER BY Album_ID');
+    const all = await legacy.select(site.code, 'albums', ['Album_ID', 'Title_ar', 'Title_en', 'Original_Img', 'Thumbnail', 'Order_In_List', 'Status', 'Date'], 'ORDER BY Album_ID');
     const rows = limitRows(ctx, all);
     const r = report.row(site.code, 'albums');
     r.source_rows = all.length;
@@ -17,8 +17,8 @@ const album = {
       await upsert(ctx, 'albums', {
         uid: 'api::album.album',
         legacyId: x.Album_ID,
-        ar: { title: x.Title_ar.trim(), subtitle: text(x.Subtitle_ar), description: text(x.Content_ar) },
-        en: hasEn(x.Title_en, x.Subtitle_en, x.Content_en) ? { title: text(x.Title_en) ?? x.Title_ar.trim(), subtitle: text(x.Subtitle_en), description: text(x.Content_en) } : null,
+        ar: { title: x.Title_ar.trim() },
+        en: hasEn(x.Title_en) ? { title: text(x.Title_en) ?? x.Title_ar.trim() } : null,
         shared: { sort_order: x.Order_In_List ?? 0, ...(image && { image }) },
         date: dateOf(x.Date),
         publish: isPublished(x.Status),
