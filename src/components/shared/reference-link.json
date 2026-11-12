@@ -1,0 +1,8 @@
+{
+  "collectionName": "components_shared_reference_links",
+  "info": { "displayName": "Reference link", "icon": "link", "description": "One URL" },
+  "options": {},
+  "attributes": {
+    "url": { "type": "string", "required": true, "regex": "^https?://\\S+$" }
+  }
+}

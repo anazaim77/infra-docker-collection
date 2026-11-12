@@ -6,6 +6,7 @@ import { showVisibilityColumn, syncVisibility } from './utils/publish-rules';
 import { registerStatusSortFix } from './utils/status-sort';
 import { ensureUploadDefaults } from './utils/upload-settings';
 import { ensureSites } from './utils/sites';
+import { applyLabels, updateConf } from './utils/cm-config';
 import { closePublicRole, dropDefaultTokens, ensureRoles } from './utils/roles';
 
 const LOCALES = [
@@ -89,6 +90,17 @@ async function setFieldHints(strapi: Core.Strapi) {
   }
 }
 
+// Admin labels (content-manager metadata). Blog and News forms must stay identical.
+const POST_LABELS = { medical_reference: 'Medical reference', references: 'References' };
+const FIELD_LABELS: Record<string, Record<string, string>> = {
+  'api::blog.blog': POST_LABELS,
+  'api::news-item.news-item': POST_LABELS,
+};
+
+async function setFieldLabels(strapi: Core.Strapi) {
+  for (const [uid, labels] of Object.entries(FIELD_LABELS)) await updateConf(strapi, uid, (c) => applyLabels(c, labels));
+}
+
 export default {
   register({ strapi }: { strapi: Core.Strapi }) {
     registerAutoFields(strapi);
@@ -104,6 +116,7 @@ export default {
     await ensureSites(strapi);
     await hideLegacyFields(strapi);
     await setFieldHints(strapi);
+    await setFieldLabels(strapi);
     await showVisibilityColumn(strapi);
     await syncVisibility(strapi); // backfill rows that predate `visibility`
     await ensureRoles(strapi);

@@ -85,6 +85,25 @@
         }
       }
     },
+    "medical_reference": {
+      "type": "string",
+      "regex": "^https?://\\S+$",
+      "pluginOptions": {
+        "i18n": {
+          "localized": false
+        }
+      }
+    },
+    "references": {
+      "type": "component",
+      "repeatable": true,
+      "component": "shared.reference-link",
+      "pluginOptions": {
+        "i18n": {
+          "localized": false
+        }
+      }
+    },
     "faq_items": {
       "type": "component",
       "repeatable": true,
