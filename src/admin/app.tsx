@@ -63,7 +63,18 @@ const CKEConfig = (): PluginConfig => ({
         balloonToolbar: undefined, // legacy has no balloon toolbar
         table: { contentToolbar: ['tableColumn', 'tableRow', 'mergeTableCells'] }, // legacy default
         // fidelity: do not add target/rel to links or marker classes/styles to list items
-        link: { ...defaultHtmlPreset.editorConfig.link, addTargetToExternalLinks: false },
+        // LP-46 (cms F8): link options. Normal link = neither toggle on (no rel). CKEditor merges `rel` as a token list, so
+        // "nofollow" alone -> rel="nofollow"; "noindex + nofollow" (alone or with the other on) -> rel="noindex nofollow".
+        // ponytail: two toggles, not radios (decorators cannot be mutually exclusive); the noindex toggle already implies nofollow.
+        link: {
+          ...defaultHtmlPreset.editorConfig.link,
+          addTargetToExternalLinks: false,
+          decorators: {
+            // order matters: upcast tries decorators in order, so the two-token one must come first or reload drops noindex
+            noindexNofollow: { mode: 'manual', label: 'Noindex + nofollow', attributes: { rel: 'noindex nofollow' } },
+            nofollow: { mode: 'manual', label: 'Nofollow', attributes: { rel: 'nofollow' } },
+          },
+        },
         list: { ...defaultHtmlPreset.editorConfig.list, enableListItemMarkerFormatting: false },
         mediaEmbed: {
           previewsInData: true,
