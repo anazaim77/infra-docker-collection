@@ -75,6 +75,9 @@ const FIELD_HINTS: Record<string, Record<string, { description: string; placehol
   'api::achievement.achievement': {
     period: { description: 'Year or period, free text. Examples: 1998 or 1991 - 1996', placeholder: '1991 - 1996' },
   },
+  'api::site.site': {
+    knows_about: { description: 'Topics the organization is known for, one per line', placeholder: 'Cognitive behavioral therapy' },
+  },
 };
 
 async function setFieldHints(strapi: Core.Strapi) {

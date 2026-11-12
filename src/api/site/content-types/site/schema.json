@@ -13,10 +13,13 @@
     "phone": { "type": "string", "pluginOptions": { "i18n": { "localized": false } } },
     "address": { "type": "text", "pluginOptions": { "i18n": { "localized": true } } },
     "social_links": { "type": "component", "component": "shared.social-link", "repeatable": true, "pluginOptions": { "i18n": { "localized": false } } },
-    "map_embed": { "type": "text", "pluginOptions": { "i18n": { "localized": false } } },
     "latitude": { "type": "string", "pluginOptions": { "i18n": { "localized": false } } },
     "longitude": { "type": "string", "pluginOptions": { "i18n": { "localized": false } } },
     "ios_url": { "type": "string", "pluginOptions": { "i18n": { "localized": false } } },
-    "android_url": { "type": "string", "pluginOptions": { "i18n": { "localized": false } } }
+    "android_url": { "type": "string", "pluginOptions": { "i18n": { "localized": false } } },
+    "description": { "type": "text", "pluginOptions": { "i18n": { "localized": true } } },
+    "alternate_name": { "type": "string", "pluginOptions": { "i18n": { "localized": true } } },
+    "knows_about": { "type": "text", "pluginOptions": { "i18n": { "localized": true } } },
+    "founding_date": { "type": "date", "pluginOptions": { "i18n": { "localized": false } } }
   }
 }
