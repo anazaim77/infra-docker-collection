@@ -57,9 +57,15 @@ test('upsert: published document ends up draft-only (all locales), writes are dr
 test('upsert: lookup and writes carry the site enumeration value (cms M6.2)', async () => {
   const { strapi, calls } = fakeStrapi([{ documentId: 'd1', locale: 'ar' }]);
   await upsert(ctxOf(strapi), 't', { uid: 'api::x.x', legacyId: 7, ar: {} });
-  assert.deepEqual(calls.lookups[0], { legacy_motmaina_id: 7, site: 'motmaina' });
+  assert.deepEqual(calls.lookups[0], { legacy_motmaina_id: 7, site: { $in: ['motmaina', 'both'] } });
   assert.equal(calls.written[0].site, 'motmaina');
   assert.equal('sites' in calls.written[0], false);
+});
+
+test('upsert: an entry an editor set to both is found and keeps both (cms F13, LP-54)', async () => {
+  const { strapi, calls } = fakeStrapi([{ documentId: 'd1', locale: 'ar', site: 'both' }]);
+  await upsert(ctxOf(strapi), 't', { uid: 'api::x.x', legacyId: 7, ar: {} });
+  assert.equal(calls.written[0].site, 'both');
 });
 
 test('upsert: stale en locale is removed when the source translation became empty', async () => {

@@ -82,7 +82,13 @@ const FIELD_HINTS: Record<string, Record<string, { description: string; placehol
   },
 };
 
+// LP-54 (cms F13): `site` has the value `both` on every content type that has the field.
+const SITE_HINT = { description: 'both = shown on motmaina and dr_tariq. A third site needs the relation `sites` (cms M6.2).', placeholder: 'Choose a site' };
+
 async function setFieldHints(strapi: Core.Strapi) {
+  for (const [uid, ct] of Object.entries(strapi.contentTypes)) {
+    if (uid.startsWith('api::') && ct.attributes?.site?.type === 'enumeration') (FIELD_HINTS[uid] ??= {}).site = SITE_HINT;
+  }
   const svc = strapi.plugin('content-manager').service('content-types');
   for (const [uid, fields] of Object.entries(FIELD_HINTS)) {
     const ct = strapi.contentType(uid as any);

@@ -75,7 +75,7 @@ export async function idMap(ctx, uid) {
   const { site, strapi } = ctx;
   const rows = await strapi.documents(uid).findMany({
     locale: 'ar', status: 'draft', fields: ['documentId', site.legacyField], limit: 100000,
-    filters: { site: site.code },
+    filters: { site: { $in: [site.code, 'both'] } }, // an editor may have set `both` (cms F13)
   });
   return new Map(rows.map((r) => [r[site.legacyField], r.documentId]));
 }
@@ -136,7 +136,7 @@ export async function ensureTargetLocale(strapi, uid, data, locale = 'en') {
 
 /**
  * Idempotent upsert of one legacy row (= one document, `ar` + optional `en` locale row).
- * Lookup: `legacyField = legacyId` AND `site` = the importing site's code. Found -> update, else create.
+ * Lookup: `legacyField = legacyId` AND `site` = the importing site's code or `both` (editor-set, kept on update). Found -> update, else create.
  *   ar, en : localized fields per locale (en omitted/null -> no en row)
  *   shared : fields written on every locale row (relations are NOT copied between locales by Strapi, M3.4 note)
  *   date : legacy TimeStamp/Date -> `published_date` (createdAt / updatedAt / publishedAt keep their system meaning, cms M3.8)
@@ -158,7 +158,7 @@ export async function upsert(ctx, table, { uid, legacyId, ar, en = null, shared 
   const found = await docs.findFirst({
     locale: 'ar',
     ...status,
-    filters: { ...(match ?? { [site.legacyField]: legacyId }), site: site.code },
+    filters: { ...(match ?? { [site.legacyField]: legacyId }), site: { $in: [site.code, 'both'] } }, // `both` = set by an editor (cms F13, LP-54): found, and kept below
   });
   const write = dp ? { status: 'draft' } : {};
 
@@ -166,6 +166,7 @@ export async function upsert(ctx, table, { uid, legacyId, ar, en = null, shared 
   try {
   if (found) {
     documentId = found.documentId;
+    if (found.site === 'both') withSite.site = 'both'; // never narrow an entry an editor shared with both sites
     await docs.update({ documentId, locale: 'ar', ...write, data: { ...withSite, ...ar } });
     row.updated++;
   } else {
