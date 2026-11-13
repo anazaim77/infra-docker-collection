@@ -1,8 +1,9 @@
 import type { Core } from '@strapi/strapi';
 import { errors } from '@strapi/utils';
 
-// cms F14 (LP-54): `sites` (many-to-many to Site) is the source of truth, the enumeration `site` is the "Primary site" kept in step for the
-// admin list filter and the transitional backend fallback: one site -> its code, two or more -> `both` (valid while there are two sites).
+// cms F14 (LP-54): `sites` (many-to-many to Site) is the source of truth. The enumeration `site` is an internal legacy field (hidden in the admin; source of
+// scripts/map-sites.mjs and of the transitional backend fallback `site = X`, both removed in the cleanup task): exactly one site with a code the enumeration
+// knows -> that code, anything else (two or more sites, a code not in the enumeration) -> NULL. Never `both`, never a rejection because of it.
 // A write that sets only `sites` fills `site`; one that sets only `site` fills `sites` when it is empty (otherwise `sites` wins and the `site` value is dropped).
 export const SITE_TYPES = [
   'api::achievement.achievement', 'api::album.album', 'api::banner.banner', 'api::blog-category.blog-category', 'api::blog.blog', 'api::book.book',
@@ -11,13 +12,16 @@ export const SITE_TYPES = [
   'api::video-program.video-program',
 ];
 
-/** Enumeration value for a set of site codes; undefined for none. */
-export const siteFromCodes = (codes: string[]): string | undefined => {
+// Codes the legacy enumeration `site` knows. A site added later is not in it.
+const ENUM_CODES = ['motmaina', 'dr_tariq'];
+
+/** Enumeration value for a set of site codes: undefined for none (the caller rejects), exactly one known code -> that code, else null. */
+export const siteFromCodes = (codes: string[]): string | null | undefined => {
   const u = [...new Set(codes)];
-  return u.length === 0 ? undefined : u.length === 1 ? u[0] : 'both';
+  return u.length === 0 ? undefined : u.length === 1 && ENUM_CODES.includes(u[0]) ? u[0] : null;
 };
-/** Codes behind an enumeration value. */
-export const codesFromSite = (site: string | null | undefined, all: string[]): string[] => (site === 'both' ? all : site && all.includes(site) ? [site] : []);
+/** Codes behind an enumeration value (a bare `site` write on an entry without sites). */
+export const codesFromSite = (site: string | null | undefined, all: string[]): string[] => (site && ENUM_CODES.includes(site) && all.includes(site) ? [site] : []);
 
 type Row = { id: number; documentId: string; code: string };
 
@@ -43,7 +47,7 @@ export function registerSiteSync(strapi: Core.Strapi, rowsAfter: (existing: any[
       const cur: any = await existing();
       const codes = rowsAfter(cur.sites ?? [], data.sites).map(codeOf).filter((c): c is string => !!c);
       const derived = siteFromCodes(codes);
-      if (derived) data.site = derived;
+      if (derived !== undefined) data.site = derived;
       else throw new errors.ValidationError('Choose at least one site');
     } else {
       const cur: any = await existing();

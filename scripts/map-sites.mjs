@@ -1,5 +1,5 @@
 // cms F14 (LP-54): fills the many-to-many relation `sites` from the enumeration `site` on the 15 content types:
-// motmaina -> [motmaina], dr_tariq -> [dr_tariq], both -> [motmaina, dr_tariq]. Never removes a relation (connect only), all locales, draft AND published rows.
+// motmaina -> [motmaina], dr_tariq -> [dr_tariq], a legacy `both` (no longer in the enumeration, kept in case an environment still has it) -> [motmaina, dr_tariq] and then `site` = NULL on draft AND published (the site-sync middleware derives it from the relation). Never removes a relation (connect only), all locales, draft AND published rows.
 // Dry run by default; `--apply` writes. Idempotent: a second run changes nothing. Run from the cms repo root with the usual DATABASE_* env:
 //   node [--env-file=.env] scripts/map-sites.mjs [--apply] [--allow-remote]
 // Writes only through strapi.documents(): update() connects on the DRAFT row of each locale; the published version is a copy of the draft, so it is
@@ -35,22 +35,28 @@ export async function mapType(strapi, uid, siteIds, { apply }) {
   const have = (r) => new Set((r?.sites ?? []).map((s) => byId[s.documentId]).filter(Boolean));
   const drafts = await readAll(docs, 'draft');
   const pubs = hasDp ? new Map((await readAll(docs, 'published')).map((r) => [rowKey(r), r])) : new Map();
-  const c = { rows: drafts.length, no_site: 0, already_mapped: 0, draft_to_map: 0, published_to_map: 0, pending_manual: [], failed: [] };
+  const c = { rows: drafts.length, no_site: 0, already_mapped: 0, draft_to_map: 0, published_to_map: 0, site_cleared: 0, pending_manual: [], failed: [] };
   for (const d of drafts) {
     const want = codesOf(d.site);
     if (!want.length) { c.no_site++; continue; }
     const pub = pubs.get(rowKey(d));
     const missing = want.filter((x) => !have(d).has(x));
     const pubOk = !pub || want.every((x) => have(pub).has(x));
-    if (!missing.length && pubOk) { c.already_mapped++; continue; }
+    const multi = want.length > 1; // a legacy `both`: `site` becomes NULL once linked
+    const clearD = multi && d.site != null;
+    const clearP = multi && !!pub && pub.site != null;
+    if (!missing.length && pubOk && !clearD && !clearP) { c.already_mapped++; continue; }
     const pending = !pubOk && new Date(d.updatedAt) > new Date(pub.updatedAt); // draft has unpublished edits
     if (missing.length) c.draft_to_map++;
     if (!pubOk && !pending) c.published_to_map++;
     if (pending) c.pending_manual.push(rowKey(d));
+    if (clearD || clearP) c.site_cleared++;
     if (!apply) continue;
     try {
-      if (missing.length) await docs.update({ documentId: d.documentId, locale: d.locale, data: { sites: { connect: missing.map((x) => siteIds[x]) } } });
-      if (!pubOk && !pending) await docs.publish({ documentId: d.documentId, locale: d.locale });
+      const connect = { sites: { connect: (missing.length ? missing : want).map((x) => siteIds[x]) } }; // links are only ever added; the middleware sets `site`
+      if (missing.length || clearD) await docs.update({ documentId: d.documentId, locale: d.locale, data: connect });
+      if (!pubOk && !pending) await docs.publish({ documentId: d.documentId, locale: d.locale }); // the published copy takes the draft's `site`
+      else if (clearP) await docs.update({ documentId: d.documentId, locale: d.locale, status: 'published', data: connect });
     } catch (e) {
       c.failed.push(`${rowKey(d)}: ${e.message}`);
     }

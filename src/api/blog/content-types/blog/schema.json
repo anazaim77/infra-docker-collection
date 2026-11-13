@@ -199,8 +199,7 @@
       "type": "enumeration",
       "enum": [
         "motmaina",
-        "dr_tariq",
-        "both"
+        "dr_tariq"
       ],
       "pluginOptions": {
         "i18n": {

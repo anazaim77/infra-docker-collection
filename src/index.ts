@@ -83,8 +83,8 @@ const FIELD_HINTS: Record<string, Record<string, { description: string; placehol
   },
 };
 
-// LP-54 (cms F13): `site` has the value `both` on every content type that has the field.
-const SITE_HINT = { description: 'Read only: follows the Sites field (one site = its code, several = both). Used for the list filter.', placeholder: 'Choose a site' };
+// LP-54: `site` is an internal legacy field (hidden in the admin, see setSiteFields).
+const SITE_HINT = { description: 'Internal, derived from Sites (legacy, removed in the cleanup task).', placeholder: '' };
 
 async function setFieldHints(strapi: Core.Strapi) {
   for (const [uid, ct] of Object.entries(strapi.contentTypes)) {
@@ -110,6 +110,12 @@ async function setSiteFields(strapi: Core.Strapi) {
       const s = c.metadatas.sites?.edit;
       let changed = applyLabels(c, { site: 'Primary site', sites: 'Sites' });
       if (e && e.editable !== false) { e.editable = false; changed = true; }
+      // follow-up: `site` is an internal/legacy field (not shown in the UI): hidden in the edit view, its list column replaced by the Sites names
+      if (e && e.visible !== false) { e.visible = false; changed = true; }
+      const l = c.metadatas.sites?.list;
+      if (l && (l.mainField !== 'name' || l.label !== 'Sites' || l.sortable !== false || l.searchable !== false)) { Object.assign(l, { mainField: 'name', label: 'Sites', sortable: false, searchable: false }); changed = true; }
+      const cols: string[] = c.layouts.list;
+      if (cols.includes('site') || !cols.includes('sites')) { c.layouts.list = (cols.includes('site') ? cols.map((x) => (x === 'site' ? 'sites' : x)) : [...cols, 'sites']).filter((x, i, a) => a.indexOf(x) === i); changed = true; }
       if (s && s.description !== SITES_HINT) { s.description = SITES_HINT; changed = true; }
       return changed;
     });

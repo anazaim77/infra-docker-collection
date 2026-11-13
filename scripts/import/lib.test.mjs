@@ -57,7 +57,7 @@ test('upsert: published document ends up draft-only (all locales), writes are dr
 test('upsert: lookup and writes carry the site enumeration value (cms M6.2)', async () => {
   const { strapi, calls } = fakeStrapi([{ documentId: 'd1', locale: 'ar' }]);
   await upsert(ctxOf(strapi), 't', { uid: 'api::x.x', legacyId: 7, ar: {} });
-  assert.deepEqual(calls.lookups[0], { legacy_motmaina_id: 7, site: { $in: ['motmaina', 'both'] } });
+  assert.deepEqual(calls.lookups[0], { legacy_motmaina_id: 7, $or: [{ site: 'motmaina' }, { sites: { documentId: 's1' } }] });
   assert.equal(calls.written[0].site, 'motmaina');
   assert.deepEqual(calls.written[0].sites, { connect: ['s1'] }); // additive: never removes a relation (cms F14, LP-54)
 });
@@ -69,11 +69,10 @@ test('upsert: a new document is created with both the enumeration and the sites 
   assert.deepEqual(calls.written[0].sites, ['s1']);
 });
 
-test('upsert: an entry an editor set to both is found and keeps both (cms F13, LP-54)', async () => {
-  const { strapi, calls } = fakeStrapi([{ documentId: 'd1', locale: 'ar', site: 'both' }]);
+test('upsert: an entry shared with both sites (site NULL) is found through the relation and only gains a connect (cms F14 follow-up, LP-54)', async () => {
+  const { strapi, calls } = fakeStrapi([{ documentId: 'd1', locale: 'ar', site: null }]);
   await upsert(ctxOf(strapi), 't', { uid: 'api::x.x', legacyId: 7, ar: {} });
-  assert.equal(calls.written[0].site, 'both');
-  assert.equal('sites' in calls.written[0], false); // site-sync middleware fills it from `both`
+  assert.deepEqual(calls.written[0].sites, { connect: ['s1'] });
 });
 
 test('upsert: stale en locale is removed when the source translation became empty', async () => {
