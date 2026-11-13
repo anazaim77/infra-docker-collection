@@ -1,0 +1,48 @@
+import type { Core } from '@strapi/strapi';
+import { errors } from '@strapi/utils';
+
+// cms F3 (LP-48): focus_keyword / search_intent are manyToOne but the Document Service also accepts several values in one write
+// (the admin "Create a relation" connects a second one next to the first) and then stores several link rows. Reject it server side.
+const ONE: Record<string, string> = { focus_keyword: 'focus keyword', search_intent: 'search intent' };
+const TYPES = ['api::blog.blog', 'api::news-item.news-item'];
+
+type Ref = { id?: number | string; documentId?: string };
+const ref = (x: any): Ref => (x !== null && typeof x === 'object' ? { id: x.id, documentId: x.documentId } : typeof x === 'string' && !/^\d+$/.test(x) ? { documentId: x } : { id: x });
+const same = (a: Ref, b: Ref) =>
+  (a.documentId != null && a.documentId === b.documentId) || (a.id != null && b.id != null && String(a.id) === String(b.id));
+const list = (v: any): any[] => (v == null ? [] : Array.isArray(v) ? v : [v]);
+
+// Number of distinct related values left on a document after a write. `value` is the field of the write payload
+// (array / single = replace, { set, connect, disconnect } = patch of `existing`, null = clear). undefined = field untouched.
+export function relationCountAfter(existing: Ref[], value: any): number {
+  if (value === null) return 0;
+  const patch = typeof value === 'object' && !Array.isArray(value) && ['set', 'connect', 'disconnect'].some((k) => k in value);
+  const ops = patch ? value : { set: list(value) };
+  let rows: Ref[] = (ops.set !== undefined ? list(ops.set) : existing).map(ref);
+  const gone = list(ops.disconnect).map(ref);
+  rows = rows.filter((r) => !gone.some((g) => same(r, g)));
+  for (const c of list(ops.connect).map(ref)) if (!rows.some((r) => same(r, c))) rows.push(c);
+  return rows.filter((r, i) => rows.findIndex((o) => same(o, r)) === i).length;
+}
+
+export function registerSingleRelation(strapi: Core.Strapi) {
+  strapi.documents.use(async (ctx: any, next: () => Promise<any>) => {
+    if (!TYPES.includes(ctx.uid) || (ctx.action !== 'create' && ctx.action !== 'update')) return next();
+    for (const [field, label] of Object.entries(ONE)) {
+      const value = ctx.params.data?.[field];
+      if (value === undefined) continue;
+      const plain = value === null || Array.isArray(value) || typeof value !== 'object' || !['connect', 'disconnect'].some((k) => k in value);
+      // an update that only connects / disconnects needs the current value; every other shape does not
+      const existing: Ref[] =
+        ctx.action === 'update' && !plain
+          ? list(
+              (
+                await strapi.documents(ctx.uid).findOne({ documentId: ctx.params.documentId, locale: ctx.params.locale, status: 'draft', populate: [field] } as any)
+              )?.[field],
+            )
+          : [];
+      if (relationCountAfter(existing, value) > 1) throw new errors.ValidationError(`Only one ${label} is allowed`);
+    }
+    return next();
+  });
+}

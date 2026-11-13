@@ -24,22 +24,6 @@
         }
       }
     },
-    "subtitle": {
-      "type": "string",
-      "pluginOptions": {
-        "i18n": {
-          "localized": true
-        }
-      }
-    },
-    "description": {
-      "type": "text",
-      "pluginOptions": {
-        "i18n": {
-          "localized": true
-        }
-      }
-    },
     "image": {
       "type": "media",
       "multiple": false,
@@ -86,7 +70,8 @@
       "type": "enumeration",
       "enum": [
         "motmaina",
-        "dr_tariq"
+        "dr_tariq",
+        "both"
       ],
       "required": true,
       "pluginOptions": {

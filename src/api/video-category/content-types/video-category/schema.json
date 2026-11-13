@@ -43,7 +43,8 @@
       "type": "enumeration",
       "enum": [
         "motmaina",
-        "dr_tariq"
+        "dr_tariq",
+        "both"
       ],
       "required": true,
       "pluginOptions": {

@@ -4,7 +4,7 @@
   "info": {
     "singularName": "achievement",
     "pluralName": "achievements",
-    "displayName": "Achievement"
+    "displayName": "Experiences"
   },
   "options": {
     "draftAndPublish": true
@@ -29,26 +29,6 @@
       "pluginOptions": {
         "i18n": {
           "localized": true
-        }
-      }
-    },
-    "subtitle": {
-      "type": "text",
-      "pluginOptions": {
-        "i18n": {
-          "localized": true
-        }
-      }
-    },
-    "icon": {
-      "type": "media",
-      "multiple": false,
-      "allowedTypes": [
-        "images"
-      ],
-      "pluginOptions": {
-        "i18n": {
-          "localized": false
         }
       }
     },
@@ -86,7 +66,8 @@
       "type": "enumeration",
       "enum": [
         "motmaina",
-        "dr_tariq"
+        "dr_tariq",
+        "both"
       ],
       "required": true,
       "pluginOptions": {

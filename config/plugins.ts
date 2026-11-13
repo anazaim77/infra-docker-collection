@@ -48,6 +48,9 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Plugin =>
         redactedValues: ['password', 'token', 'jwt', 'authorization', 'cookie', 'session', 'secret', 'key', 'private'],
       },
     },
+    // SEO fields on Blog and News (cms F9, LP-47): community plugin, adds the SEO panel to the edit view. It hard-codes the component
+    // uid `shared.seo` (project copy in src/components/shared; Site uses `shared.site-seo`). Filling is done by src/utils/seo-fill.ts.
+    seo: { enabled: true },
     // Error reporting (server-side only). Empty SENTRY_DSN = plugin stays off (it logs one info line).
     sentry: {
       enabled: true,

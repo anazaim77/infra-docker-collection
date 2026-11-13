@@ -75,10 +75,69 @@
         }
       }
     },
+    "author_ref": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::author.author",
+      "pluginOptions": {
+        "i18n": {
+          "localized": false
+        }
+      }
+    },
+    "reviewers": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::author.author",
+      "pluginOptions": {
+        "i18n": {
+          "localized": false
+        }
+      }
+    },
     "tags": {
       "type": "relation",
       "relation": "manyToMany",
       "target": "api::tag.tag",
+      "pluginOptions": {
+        "i18n": {
+          "localized": false
+        }
+      }
+    },
+    "medical_reference": {
+      "type": "string",
+      "regex": "^https?://\\S+$",
+      "pluginOptions": {
+        "i18n": {
+          "localized": false
+        }
+      }
+    },
+    "references": {
+      "type": "component",
+      "repeatable": true,
+      "component": "shared.reference-link",
+      "pluginOptions": {
+        "i18n": {
+          "localized": false
+        }
+      }
+    },
+    "focus_keyword": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::focus-keyword.focus-keyword",
+      "pluginOptions": {
+        "i18n": {
+          "localized": false
+        }
+      }
+    },
+    "search_intent": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::search-intent.search-intent",
       "pluginOptions": {
         "i18n": {
           "localized": false
@@ -140,7 +199,8 @@
       "type": "enumeration",
       "enum": [
         "motmaina",
-        "dr_tariq"
+        "dr_tariq",
+        "both"
       ],
       "required": true,
       "pluginOptions": {
@@ -162,6 +222,16 @@
       "pluginOptions": {
         "i18n": {
           "localized": false
+        }
+      }
+    },
+    "seo": {
+      "type": "component",
+      "repeatable": false,
+      "component": "shared.seo",
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
         }
       }
     }

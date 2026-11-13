@@ -22,7 +22,7 @@ export default {
     const settings = await legacy.select(site.code, 'website_settings', SETTINGS);
     const have = await legacy.columns(site.code, 'website_contacts');
     const contacts = await legacy.select(site.code, 'website_contacts', ['ID', 'Email', 'Phone', 'Company_Address_en', 'Company_Address_ar',
-      'Embed_Map', 'Latitude', 'Longitude', ...Object.keys(SOCIAL)].filter((col) => have.has(col)));
+      'Latitude', 'Longitude', ...Object.keys(SOCIAL)].filter((col) => have.has(col)));
     const rs = report.row(site.code, 'website_settings');
     const rc = report.row(site.code, 'website_contacts');
     rs.source_rows = settings.length;
@@ -43,7 +43,6 @@ export default {
       email: text(c.Email) ?? text(s.Website_Email),
       phone: Number(c.Phone) > 0 ? String(c.Phone) : text(s.Website_PhoneNo),
       social_links,
-      map_embed: text(c.Embed_Map),
       latitude: text(c.Latitude),
       longitude: text(c.Longitude),
       ios_url: text(s.IOS_link),
@@ -56,6 +55,6 @@ export default {
       await docs.update({ documentId: site.documentId, locale: 'en', data: { ...shared, ...loc('en') } });
     }
     rc.updated++;
-    // not imported (no field): Website_Desc_*, Website_Message_*, Terms_Conditions_* (-> page, M4.4), GooglePlus
+    // not imported: Embed_Map (field removed, cms F7); Website_Desc_*, Website_Message_*; the organization copy fields (description, alternate_name, knows_about, founding_date) are editor-owned, never touched by the import; Terms_Conditions_* (-> page, M4.4), GooglePlus
   },
 };

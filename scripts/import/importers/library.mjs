@@ -2,6 +2,7 @@
 // Relations (category, program) set on every locale row.
 import { blank, dateOf, hasEn, idMap, isPublished, limitRows, publicId, rich, richBlank, text, upsert } from '../lib.mjs';
 import { attachMedia } from '../media.mjs';
+import { makeAuthorResolver } from '../authors.mjs';
 
 const program = {
   name: 'video-program',
@@ -13,6 +14,7 @@ const program = {
     const r = report.row(site.code, 'library');
     r.source_rows = all.length;
     const cats = await idMap(ctx, 'api::video-category.video-category');
+    const authorRef = ctx.authorRef ??= await makeAuthorResolver(ctx.strapi); // string `author` stays (fallback), the relation points at the Author (cms F10)
     for (const x of rows) {
       if (blank(x.Title_ar)) { r.skipped++; report.lossy.push({ site: site.code, table: 'library', legacy_id: x.ID, field: 'Title_ar', value: null, reason: 'empty required title, row skipped' }); continue; }
       const category = cats.get(x.Category_ID);
@@ -24,7 +26,7 @@ const program = {
         legacyId: x.ID,
         ar: { title: x.Title_ar.trim(), description: await rich(ctx, x.Content_ar, o) },
         en: hasEn(x.Title_en) || !richBlank(x.Content_en) ? { title: text(x.Title_en) ?? x.Title_ar.trim(), description: await rich(ctx, x.Content_en, o) } : null,
-        shared: { public_id: publicId(ctx, x.ID), author: text(x.Author), category: category ?? null, sort_order: x.Order_In_List ?? 0, ...(image && { image }) },
+        shared: { public_id: publicId(ctx, x.ID), author: text(x.Author), author_ref: await authorRef(x.Author, (f, v, why) => report.lossy.push({ site: site.code, table: 'library', legacy_id: x.ID, field: f, value: v, reason: why })), category: category ?? null, sort_order: x.Order_In_List ?? 0, ...(image && { image }) },
         date: dateOf(x.TimeStamp),
         publish: isPublished(x.Status),
       });
@@ -72,6 +74,7 @@ const consultation = {
     const r = report.row(site.code, 'library');
     r.source_rows = all.length;
     const cats = await idMap(ctx, 'api::consultation-library-category.consultation-library-category');
+    const authorRef = ctx.authorRef ??= await makeAuthorResolver(ctx.strapi); // string `author` stays (fallback), the relation points at the Author (cms F10)
     for (const x of rows) {
       if (blank(x.Title_ar)) { r.skipped++; report.lossy.push({ site: site.code, table: 'library', legacy_id: x.ID, field: 'Title_ar', value: null, reason: 'empty required title, row skipped' }); continue; }
       const category = cats.get(x.Category_ID);
@@ -83,7 +86,7 @@ const consultation = {
         legacyId: x.ID,
         ar: { title: x.Title_ar.trim(), content: await rich(ctx, x.Content_ar, o) },
         en: hasEn(x.Title_en) || !richBlank(x.Content_en) ? { title: text(x.Title_en) ?? x.Title_ar.trim(), content: await rich(ctx, x.Content_en, o) } : null,
-        shared: { public_id: publicId(ctx, x.ID), author: text(x.Author), category: category ?? null, sort_order: x.Order_In_List ?? 0, ...(cover_image && { cover_image }) },
+        shared: { public_id: publicId(ctx, x.ID), author: text(x.Author), author_ref: await authorRef(x.Author, (f, v, why) => report.lossy.push({ site: site.code, table: 'library', legacy_id: x.ID, field: f, value: v, reason: why })), category: category ?? null, sort_order: x.Order_In_List ?? 0, ...(cover_image && { cover_image }) },
         date: dateOf(x.TimeStamp),
         publish: isPublished(x.Status),
       });

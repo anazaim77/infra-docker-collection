@@ -1,10 +1,72 @@
 {
   "collectionName": "components_shared_seos",
-  "info": { "displayName": "SEO", "icon": "search" },
+  "info": {
+    "displayName": "SEO",
+    "icon": "search",
+    "description": "Meta, Open Graph and Twitter tags (project copy of @strapi-community/plugin-seo 2.1.1 + Twitter fields)"
+  },
   "options": {},
   "attributes": {
-    "meta_title": { "type": "string" },
-    "meta_description": { "type": "text" },
-    "keywords": { "type": "string" }
+    "metaTitle": {
+      "type": "string",
+      "maxLength": 60
+    },
+    "metaDescription": {
+      "type": "string",
+      "maxLength": 160
+    },
+    "metaImage": {
+      "type": "media",
+      "multiple": false,
+      "required": false,
+      "allowedTypes": [
+        "images"
+      ]
+    },
+    "openGraph": {
+      "type": "component",
+      "repeatable": false,
+      "component": "shared.open-graph"
+    },
+    "keywords": {
+      "type": "text",
+      "regex": "[^,]+"
+    },
+    "metaRobots": {
+      "type": "string",
+      "regex": "[^,]+"
+    },
+    "metaViewport": {
+      "type": "string"
+    },
+    "canonicalURL": {
+      "type": "string"
+    },
+    "structuredData": {
+      "type": "json"
+    },
+    "twitterCard": {
+      "type": "enumeration",
+      "enum": [
+        "summary",
+        "summary_large_image"
+      ]
+    },
+    "twitterTitle": {
+      "type": "string",
+      "maxLength": 70
+    },
+    "twitterDescription": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "twitterImage": {
+      "type": "media",
+      "multiple": false,
+      "required": false,
+      "allowedTypes": [
+        "images"
+      ]
+    }
   }
 }

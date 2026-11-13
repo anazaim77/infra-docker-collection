@@ -1,0 +1,19 @@
+{
+  "collectionName": "components_shared_site_seos",
+  "info": {
+    "displayName": "Site SEO",
+    "icon": "search"
+  },
+  "options": {},
+  "attributes": {
+    "meta_title": {
+      "type": "string"
+    },
+    "meta_description": {
+      "type": "text"
+    },
+    "keywords": {
+      "type": "string"
+    }
+  }
+}
