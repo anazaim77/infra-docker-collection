@@ -11,7 +11,7 @@
     "develop": "strapi develop",
     "start": "strapi start",
     "strapi": "strapi",
-    "test": "node --test src/utils/slug.test.ts src/utils/roles.test.ts src/utils/media-folders.test.ts src/utils/publish-rules.test.ts src/utils/status-sort.test.ts scripts/import/html.test.mjs scripts/import/lib.test.mjs scripts/import/media.test.mjs scripts/import/tags.test.mjs scripts/import/banner.test.mjs src/utils/upload-settings.test.ts src/utils/preview.test.ts src/utils/sites.test.ts src/utils/sentry-scrub.test.ts src/utils/cm-config.test.ts src/utils/single-relation.test.ts src/utils/seo-fill.test.ts scripts/import/authors.test.mjs scripts/map-authors.test.mjs scripts/import/authors-importer.test.mjs",
+    "test": "node --test src/utils/slug.test.ts src/utils/roles.test.ts src/utils/media-folders.test.ts src/utils/publish-rules.test.ts src/utils/status-sort.test.ts scripts/import/html.test.mjs scripts/import/lib.test.mjs scripts/import/media.test.mjs scripts/import/tags.test.mjs scripts/import/banner.test.mjs src/utils/upload-settings.test.ts src/utils/preview.test.ts src/utils/sites.test.ts src/utils/sentry-scrub.test.ts src/utils/cm-config.test.ts src/utils/single-relation.test.ts src/utils/seo-fill.test.ts scripts/import/authors.test.mjs scripts/map-authors.test.mjs scripts/import/authors-importer.test.mjs scripts/import/page-codes.test.mjs scripts/backfill-page-codes.test.mjs",
     "upgrade": "npx @strapi/upgrade latest",
     "upgrade:dry": "npx @strapi/upgrade latest --dry",
     "verify:site-seo-migration": "node scripts/verify/site-seo-migration.mjs",

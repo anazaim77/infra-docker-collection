@@ -1,6 +1,7 @@
 // page <- custome_pages (dr_tariq 9, motmaina 58) + Terms_Conditions_* of website_settings (one extra page per site).
 // Sections: a page whose `code` equals a custome_pages_categories.code gets that category's active child pages as repeatable `sections`
 // (exactly what backend PagesService.getPage does today). Every legacy row stays a page of its own too, so /pages/:id keeps resolving.
+import { defaultCode, pickCode } from '../page-codes.mjs';
 import { blank, dateOf, hasEn, isPublished, limitRows, publicId, rich, richBlank, text, upsert } from '../lib.mjs';
 
 // `code` is unique across sites, so each site's Terms page gets its own: website-terms-and-conditions-motmaina / -dr_tariq
@@ -37,12 +38,16 @@ export default {
       };
       const sectionsEn = await sections('en');
       const withEn = hasEn(x.title_en, x.brief_en) || !richBlank(x.content_en) || sectionsEn.length > 0;
+      // cms F11 (LP-52): legacy code, else the site default (motmaina String(id), dr_tariq map); an existing code is kept, a re-import never blanks it
+      const fallback = defaultCode(site.code, x.id);
+      const existing = fallback && !text(x.code) ? await ctx.strapi.documents('api::page.page').findFirst({ locale: 'ar', status: 'draft', filters: { [site.legacyField]: x.id, site: site.code }, fields: ['code'] }) : null;
+      const code = pickCode({ legacy: x.code, existing: existing?.code, fallback });
       await upsert(ctx, 'custome_pages', {
         uid: 'api::page.page',
         legacyId: x.id,
         ar: { title: x.title_ar.trim(), brief: text(x.brief_ar), content: await rich(ctx, x.content_ar, o(x.id)), sections: await sections('ar') },
         en: withEn ? { title: text(x.title_en) ?? x.title_ar.trim(), brief: text(x.brief_en), content: await rich(ctx, x.content_en, o(x.id)), sections: sectionsEn } : null,
-        shared: { code: text(x.code) ?? null, public_id: publicId(ctx, x.id), sort_order: 0 },
+        shared: { ...(code && { code }), public_id: publicId(ctx, x.id), sort_order: 0 },
         date: dateOf(x.created_at),
         publish: isPublished(x.status),
       });
