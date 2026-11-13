@@ -138,7 +138,16 @@
         "dr_tariq",
         "both"
       ],
-      "required": true,
+      "pluginOptions": {
+        "i18n": {
+          "localized": false
+        }
+      }
+    },
+    "sites": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::site.site",
       "pluginOptions": {
         "i18n": {
           "localized": false

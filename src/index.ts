@@ -7,7 +7,8 @@ import { registerStatusSortFix } from './utils/status-sort';
 import { ensureUploadDefaults } from './utils/upload-settings';
 import { ensureSites } from './utils/sites';
 import { applyAuthorLayout, applyLabels, applyLeadingRows, applyTrailingRows, updateConf } from './utils/cm-config';
-import { registerSingleRelation } from './utils/single-relation';
+import { registerSingleRelation, relationRowsAfter } from './utils/single-relation';
+import { registerSiteSync, SITE_TYPES } from './utils/site-sync';
 import { registerSeoFill } from './utils/seo-fill';
 import { closePublicRole, dropDefaultTokens, ensureRoles } from './utils/roles';
 
@@ -83,7 +84,7 @@ const FIELD_HINTS: Record<string, Record<string, { description: string; placehol
 };
 
 // LP-54 (cms F13): `site` has the value `both` on every content type that has the field.
-const SITE_HINT = { description: 'both = shown on motmaina and dr_tariq. A third site needs the relation `sites` (cms M6.2).', placeholder: 'Choose a site' };
+const SITE_HINT = { description: 'Read only: follows the Sites field (one site = its code, several = both). Used for the list filter.', placeholder: 'Choose a site' };
 
 async function setFieldHints(strapi: Core.Strapi) {
   for (const [uid, ct] of Object.entries(strapi.contentTypes)) {
@@ -100,6 +101,21 @@ async function setFieldHints(strapi: Core.Strapi) {
     await svc.updateConfiguration(ct, { settings, metadatas, layouts });
   }
 }
+
+// LP-54 (cms F14): the relation `sites` is what editors set; the enumeration is shown read-only as "Primary site" (the list filter still uses it).
+async function setSiteFields(strapi: Core.Strapi) {
+  for (const uid of SITE_TYPES) {
+    await updateConf(strapi, uid, (c) => {
+      const e = c.metadatas.site?.edit;
+      const s = c.metadatas.sites?.edit;
+      let changed = applyLabels(c, { site: 'Primary site', sites: 'Sites' });
+      if (e && e.editable !== false) { e.editable = false; changed = true; }
+      if (s && s.description !== SITES_HINT) { s.description = SITES_HINT; changed = true; }
+      return changed;
+    });
+  }
+}
+const SITES_HINT = 'Websites that show this entry. At least one.';
 
 // Admin labels (content-manager metadata). Blog and News forms must stay identical.
 const POST_LABELS = { author_ref: 'Author', reviewers: 'Reviewers', medical_reference: 'Medical reference', references: 'References', focus_keyword: 'Focus keyword', search_intent: 'Search intent' };
@@ -146,6 +162,7 @@ export default {
   register({ strapi }: { strapi: Core.Strapi }) {
     registerAutoFields(strapi);
     registerSingleRelation(strapi);
+    registerSiteSync(strapi, relationRowsAfter);
     registerSeoFill(strapi);
     registerInviteMail(strapi);
   },
@@ -160,6 +177,7 @@ export default {
     await hideLegacyFields(strapi);
     await setFieldHints(strapi);
     await setFieldLabels(strapi);
+    await setSiteFields(strapi);
     await setLeadingRows(strapi);
     await setAuthorLayout(strapi);
     await setSeoLayout(strapi);

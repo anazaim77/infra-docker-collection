@@ -166,11 +166,13 @@ export async function upsert(ctx, table, { uid, legacyId, ar, en = null, shared 
   try {
   if (found) {
     documentId = found.documentId;
-    if (found.site === 'both') withSite.site = 'both'; // never narrow an entry an editor shared with both sites
+    // never narrow an entry shared with both sites: keep `both` (the site-sync middleware fills `sites` from it when still empty), else add this site (cms F14, LP-54)
+    if (found.site === 'both') withSite.site = 'both';
+    else withSite.sites = { connect: [site.documentId] };
     await docs.update({ documentId, locale: 'ar', ...write, data: { ...withSite, ...ar } });
     row.updated++;
   } else {
-    const created = await docs.create({ locale: 'ar', ...write, data: { ...withSite, ...ar } });
+    const created = await docs.create({ locale: 'ar', ...write, data: { ...withSite, sites: [site.documentId], ...ar } });
     documentId = created.documentId;
     row.created++;
   }

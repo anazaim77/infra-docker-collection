@@ -25,7 +25,7 @@ function fakeStrapi(rows) {
   const docs = {
     findFirst: async ({ locale, filters, status }) => (calls.lookups.push(filters), rows.find((r) => r.locale === locale && (!filters?.documentId || r.documentId === filters.documentId) && status !== 'published') ?? null),
     update: async (p) => { calls.push(['update', p.locale, p.status]); calls.written.push(p.data); },
-    create: async () => ({ documentId: 'new' }),
+    create: async (p) => { calls.written.push(p.data); return { documentId: 'new' }; },
     delete: async ({ documentId, locale }) => { calls.push(['delete', locale]); rows.splice(0, rows.length, ...rows.filter((r) => !(r.documentId === documentId && r.locale === locale))); },
     publish: async ({ locale }) => { calls.push(['publish', locale]); },
     unpublish: async ({ documentId, locale }) => { calls.push(['unpublish', locale]); rows.forEach((r) => { if (r.documentId === documentId) r.published = false; }); },
@@ -59,13 +59,21 @@ test('upsert: lookup and writes carry the site enumeration value (cms M6.2)', as
   await upsert(ctxOf(strapi), 't', { uid: 'api::x.x', legacyId: 7, ar: {} });
   assert.deepEqual(calls.lookups[0], { legacy_motmaina_id: 7, site: { $in: ['motmaina', 'both'] } });
   assert.equal(calls.written[0].site, 'motmaina');
-  assert.equal('sites' in calls.written[0], false);
+  assert.deepEqual(calls.written[0].sites, { connect: ['s1'] }); // additive: never removes a relation (cms F14, LP-54)
+});
+
+test('upsert: a new document is created with both the enumeration and the sites relation (cms F14, LP-54)', async () => {
+  const { strapi, calls } = fakeStrapi([]);
+  await upsert(ctxOf(strapi), 't', { uid: 'api::x.x', legacyId: 9, ar: {} });
+  assert.equal(calls.written[0].site, 'motmaina');
+  assert.deepEqual(calls.written[0].sites, ['s1']);
 });
 
 test('upsert: an entry an editor set to both is found and keeps both (cms F13, LP-54)', async () => {
   const { strapi, calls } = fakeStrapi([{ documentId: 'd1', locale: 'ar', site: 'both' }]);
   await upsert(ctxOf(strapi), 't', { uid: 'api::x.x', legacyId: 7, ar: {} });
   assert.equal(calls.written[0].site, 'both');
+  assert.equal('sites' in calls.written[0], false); // site-sync middleware fills it from `both`
 });
 
 test('upsert: stale en locale is removed when the source translation became empty', async () => {
