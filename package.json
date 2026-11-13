@@ -11,12 +11,13 @@
     "develop": "strapi develop",
     "start": "strapi start",
     "strapi": "strapi",
-    "test": "node --test src/utils/slug.test.ts src/utils/roles.test.ts src/utils/media-folders.test.ts src/utils/publish-rules.test.ts src/utils/status-sort.test.ts scripts/import/html.test.mjs scripts/import/lib.test.mjs scripts/import/media.test.mjs scripts/import/tags.test.mjs scripts/import/banner.test.mjs src/utils/upload-settings.test.ts src/utils/preview.test.ts src/utils/sites.test.ts src/utils/sentry-scrub.test.ts src/utils/cm-config.test.ts src/utils/single-relation.test.ts",
+    "test": "node --test src/utils/slug.test.ts src/utils/roles.test.ts src/utils/media-folders.test.ts src/utils/publish-rules.test.ts src/utils/status-sort.test.ts scripts/import/html.test.mjs scripts/import/lib.test.mjs scripts/import/media.test.mjs scripts/import/tags.test.mjs scripts/import/banner.test.mjs src/utils/upload-settings.test.ts src/utils/preview.test.ts src/utils/sites.test.ts src/utils/sentry-scrub.test.ts src/utils/cm-config.test.ts src/utils/single-relation.test.ts src/utils/seo-fill.test.ts",
     "upgrade": "npx @strapi/upgrade latest",
     "upgrade:dry": "npx @strapi/upgrade latest --dry"
   },
   "dependencies": {
     "@_sh/strapi-plugin-ckeditor": "8.0.0",
+    "@strapi-community/plugin-seo": "2.1.1",
     "@strapi/database": "5.59.0",
     "@strapi/plugin-sentry": "5.59.0",
     "@strapi/plugin-users-permissions": "5.59.0",

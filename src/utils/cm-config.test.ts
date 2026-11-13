@@ -20,3 +20,14 @@ test('applyLeadingRows moves fields first, keeps the rest, is idempotent', () =>
   assert.deepEqual(conf.layouts.edit, [...rows, [f('site'), f('legacy_id', 4)], [f('legacy_x', 4)], [f('posts')]]);
   assert.equal(applyLeadingRows(conf, rows), false);
 });
+
+import { applyTrailingRows } from './cm-config.ts';
+
+test('applyTrailingRows moves fields last, keeps the rest, is idempotent', () => {
+  const f = (name: string, size = 6) => ({ name, size });
+  const conf = { layouts: { edit: [[f('title')], [f('seo', 12)], [f('slug'), f('tags')]] } };
+  const rows = [[f('seo', 12)]];
+  assert.equal(applyTrailingRows(conf, rows), true);
+  assert.deepEqual(conf.layouts.edit, [[f('title')], [f('slug'), f('tags')], ...rows]);
+  assert.equal(applyTrailingRows(conf, rows), false);
+});

@@ -6,8 +6,9 @@ import { showVisibilityColumn, syncVisibility } from './utils/publish-rules';
 import { registerStatusSortFix } from './utils/status-sort';
 import { ensureUploadDefaults } from './utils/upload-settings';
 import { ensureSites } from './utils/sites';
-import { applyLabels, applyLeadingRows, updateConf } from './utils/cm-config';
+import { applyLabels, applyLeadingRows, applyTrailingRows, updateConf } from './utils/cm-config';
 import { registerSingleRelation } from './utils/single-relation';
+import { registerSeoFill } from './utils/seo-fill';
 import { closePublicRole, dropDefaultTokens, ensureRoles } from './utils/roles';
 
 const LOCALES = [
@@ -116,10 +117,17 @@ async function setLeadingRows(strapi: Core.Strapi) {
   for (const [uid, rows] of Object.entries(LEADING_ROWS)) await updateConf(strapi, uid, (c) => applyLeadingRows(c, rows));
 }
 
+// Blog and News: the SEO block (SEO plugin component, localized) is the last row of the edit form, identical on both.
+const SEO_ROW = [[{ name: 'seo', size: 12 }]];
+async function setSeoLayout(strapi: Core.Strapi) {
+  for (const uid of ['api::blog.blog', 'api::news-item.news-item']) await updateConf(strapi, uid, (c) => applyTrailingRows(c, SEO_ROW));
+}
+
 export default {
   register({ strapi }: { strapi: Core.Strapi }) {
     registerAutoFields(strapi);
     registerSingleRelation(strapi);
+    registerSeoFill(strapi);
     registerInviteMail(strapi);
   },
 
@@ -134,6 +142,7 @@ export default {
     await setFieldHints(strapi);
     await setFieldLabels(strapi);
     await setLeadingRows(strapi);
+    await setSeoLayout(strapi);
     await showVisibilityColumn(strapi);
     await syncVisibility(strapi); // backfill rows that predate `visibility`
     await ensureRoles(strapi);

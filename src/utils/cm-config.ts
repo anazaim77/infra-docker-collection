@@ -35,3 +35,13 @@ export function applyLeadingRows(conf: any, rows: Row[]): boolean {
   conf.layouts.edit = next;
   return true;
 }
+
+/** Puts `rows` last in the edit layout; the other fields keep their relative order (a row emptied by the move disappears). */
+export function applyTrailingRows(conf: any, rows: Row[]): boolean {
+  const moved = new Set(rows.flat().map((f) => f.name));
+  const rest = (conf.layouts.edit as Row[]).map((r) => r.filter((f) => !moved.has(f.name))).filter((r) => r.length);
+  const next = [...rest, ...rows];
+  if (JSON.stringify(next) === JSON.stringify(conf.layouts.edit)) return false;
+  conf.layouts.edit = next;
+  return true;
+}

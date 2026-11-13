@@ -8,7 +8,7 @@
     "code": { "type": "enumeration", "enum": ["dr_tariq", "motmaina"], "required": true, "unique": true, "pluginOptions": { "i18n": { "localized": false } } },
     "name": { "type": "string", "required": true, "pluginOptions": { "i18n": { "localized": false } } },
     "site_title": { "type": "string", "pluginOptions": { "i18n": { "localized": true } } },
-    "seo": { "type": "component", "component": "shared.seo", "repeatable": false, "pluginOptions": { "i18n": { "localized": true } } },
+    "seo": { "type": "component", "component": "shared.site-seo", "repeatable": false, "pluginOptions": { "i18n": { "localized": true } } },
     "email": { "type": "email", "pluginOptions": { "i18n": { "localized": false } } },
     "phone": { "type": "string", "pluginOptions": { "i18n": { "localized": false } } },
     "address": { "type": "text", "pluginOptions": { "i18n": { "localized": true } } },
