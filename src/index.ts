@@ -7,6 +7,7 @@ import { registerStatusSortFix } from './utils/status-sort';
 import { ensureUploadDefaults } from './utils/upload-settings';
 import { ensureSites } from './utils/sites';
 import { applyLabels, applyLeadingRows, updateConf } from './utils/cm-config';
+import { registerSingleRelation } from './utils/single-relation';
 import { closePublicRole, dropDefaultTokens, ensureRoles } from './utils/roles';
 
 const LOCALES = [
@@ -118,6 +119,7 @@ async function setLeadingRows(strapi: Core.Strapi) {
 export default {
   register({ strapi }: { strapi: Core.Strapi }) {
     registerAutoFields(strapi);
+    registerSingleRelation(strapi);
     registerInviteMail(strapi);
   },
 
