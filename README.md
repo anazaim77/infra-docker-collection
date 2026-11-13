@@ -237,3 +237,35 @@ Lightweight preview served by the CMS itself (Strapi 5 Preview, `admin.preview` 
 - Page: title, cover image, author/date, brief, HTML body (page: sections; blog/news: FAQ), system font, `dir="rtl"` for `ar`. The HTML goes through an allow-list sanitizer (htmlparser2): no `script`/`style`/`svg`/`object`, no event handlers, only `http(s)`/`mailto`/`tel`/relative links, images only `http(s)`/relative/`data:image/*`, iframes only YouTube / YouTube-nocookie / Vimeo `/embed/`, inline `style` without `url()`/`expression`/`position:fixed`. The response also carries its own CSP (`default-src 'none'`, no script at all), `no-store`, `noindex`, `Referrer-Policy: strict-origin`.
 - Framing: the route is same-origin with the admin when `PUBLIC_URL` is empty (relative URL, nothing to configure). With a separate `PUBLIC_URL` host, its origin is added to the admin `frame-src` (`allowedOrigins`) and to the preview's `frame-ancestors` together with the `ADMIN_URL` origin. nginx (`docker/staging/nginx`) passes everything through; Cloudflare does not touch these headers.
 - Limits: Strapi sandboxes the preview iframe without `allow-scripts`, so a YouTube/Vimeo embed shows its thumbnail but may not play inside the panel. Live-as-you-type refresh is not provided (Save, then reload the panel).
+
+## SEO on blog and news (cms F9, LP-47)
+
+Blog and News have a root field `seo` (community plugin `@strapi-community/plugin-seo` 2.1.1, project copies of its components with the limits relaxed, plus Twitter fields). A Document Service middleware (`src/utils/seo-fill.ts`) fills only EMPTY values from title, HTML body and cover on create / update / publish. The plugin hard-codes the component uid `shared.seo`, so Site's old component became `shared.site-seo` (table `components_shared_site_seos`) with the migration `database/migrations/2026.11.13T00.00.00.site-seo-component-rename.js`.
+
+Migration safety (SKILLS section 7 exception): idempotent, no-op on a fresh database, touches only the Site SEO table, its link rows and its content-manager config row, and first copies them into backup tables (created only if missing, never overwritten): `bak_f9_components_shared_seos`, `bak_f9_sites_cmps`, `bak_f9_core_store_settings`. They may be dropped once the release is accepted.
+
+Rollback (stop the CMS, deploy the previous image, then in MySQL):
+
+```sql
+DROP TABLE IF EXISTS components_shared_seos_cmps;   -- fresh tables of the NEW shared.seo (only if they exist)
+DROP TABLE IF EXISTS components_shared_seos;
+RENAME TABLE components_shared_site_seos TO components_shared_seos;
+-- if that table is lost: CREATE TABLE components_shared_seos LIKE components_shared_site_seos; INSERT INTO components_shared_seos SELECT * FROM bak_f9_components_shared_seos;
+UPDATE sites_cmps SET component_type = 'shared.seo' WHERE id IN (SELECT id FROM bak_f9_sites_cmps);
+UPDATE strapi_core_store_settings SET `key` = 'plugin_content_manager_configuration_components::shared.seo'
+  WHERE `key` = 'plugin_content_manager_configuration_components::shared.site-seo';   -- or restore the row from bak_f9_core_store_settings
+```
+
+### How to run the proofs (throwaway MySQL only)
+
+Both scripts create and drop their own databases (`f9v_*`) and refuse to run unless `ALLOW_THROWAWAY_DB=1` and `F9_DB_HOST` is `127.0.0.1`/`localhost` (default `127.0.0.1`; `F9_DB_PORT` default 3399, `F9_DB_USER` default `root`, `F9_DB_PASSWORD` required). They never read `.env`.
+
+```bash
+docker run -d --name f9-mysql -e MYSQL_ROOT_PASSWORD="$PW" -p 127.0.0.1:3399:3306 mysql:8.4 --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+export ALLOW_THROWAWAY_DB=1 F9_DB_PASSWORD="$PW"
+npm run verify:site-seo-migration   # seeds the OLD Site shape, runs the migration: rows, links, config key, backups, 2nd run, fresh DB
+npm run e2e:seo-fill                # boots Strapi on a fresh DB: Site rows survive the migration; blog + news SEO fill cases
+docker rm -f f9-mysql
+```
+
+Both print PASS/FAIL per case and exit non-zero on any failure.
