@@ -2,6 +2,7 @@
 import { blank, dateOf, hasEn, idMap, isPublished, limitRows, publicId, rich, richBlank, text, upsert } from '../lib.mjs';
 import { attachMedia } from '../media.mjs';
 import { tagIds } from '../tags.mjs';
+import { makeAuthorResolver } from '../authors.mjs';
 
 const make = ({ name, table, uid, id, catUid, folder, sites }) => ({
   name,
@@ -15,6 +16,7 @@ const make = ({ name, table, uid, id, catUid, folder, sites }) => ({
     const r = report.row(site.code, table);
     r.source_rows = all.length;
     const cats = await idMap(ctx, catUid);
+    const authorRef = ctx.authorRef ??= await makeAuthorResolver(ctx.strapi); // string `author` stays (fallback), the relation points at the Author (cms F10)
     const lossy = (x, field, value, reason) => report.lossy.push({ site: site.code, table, legacy_id: x[id], field, value, reason });
     for (const x of rows) {
       if (blank(x.Title_ar)) { r.skipped++; lossy(x, 'Title_ar', null, 'empty required title, row skipped'); continue; }
@@ -51,6 +53,7 @@ const make = ({ name, table, uid, id, catUid, folder, sites }) => ({
         shared: {
           public_id: publicId(ctx, x[id]),
           author: text(x.Author),
+          author_ref: await authorRef(x.Author, (f, v, why) => lossy(x, f, v, why)),
           tags: have.has('Tags') ? await tagIds(ctx, x.Tags, (f, v, why) => lossy(x, f, v, why)) : [],
           category: category ?? null,
           sort_order: x.Order_In_List ?? 0,

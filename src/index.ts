@@ -6,7 +6,7 @@ import { showVisibilityColumn, syncVisibility } from './utils/publish-rules';
 import { registerStatusSortFix } from './utils/status-sort';
 import { ensureUploadDefaults } from './utils/upload-settings';
 import { ensureSites } from './utils/sites';
-import { applyLabels, applyLeadingRows, applyTrailingRows, updateConf } from './utils/cm-config';
+import { applyAuthorLayout, applyLabels, applyLeadingRows, applyTrailingRows, updateConf } from './utils/cm-config';
 import { registerSingleRelation } from './utils/single-relation';
 import { registerSeoFill } from './utils/seo-fill';
 import { closePublicRole, dropDefaultTokens, ensureRoles } from './utils/roles';
@@ -29,18 +29,18 @@ async function ensureLocales(strapi: Core.Strapi) {
 // Legacy ids and public_id stay in the REST response but are hidden in the edit view. The layout lives in the DB
 // (content-manager configuration), so set visible:false here. Idempotent: only writes when a field is still visible.
 const HIDDEN_FIELDS: Record<string, string[]> = {
-  'api::blog.blog': ['public_id', 'legacy_dr_tariq_id', 'legacy_motmaina_id'],
-  'api::news-item.news-item': ['public_id', 'legacy_dr_tariq_id', 'legacy_motmaina_id'],
+  'api::blog.blog': ['author', 'public_id', 'legacy_dr_tariq_id', 'legacy_motmaina_id'],
+  'api::news-item.news-item': ['author', 'public_id', 'legacy_dr_tariq_id', 'legacy_motmaina_id'],
   'api::blog-category.blog-category': ['legacy_dr_tariq_id', 'legacy_motmaina_id'],
   'api::news-category.news-category': ['legacy_dr_tariq_id', 'legacy_motmaina_id'],
-  'api::consultation-library.consultation-library': ['public_id', 'legacy_motmaina_id'],
+  'api::consultation-library.consultation-library': ['author', 'public_id', 'legacy_motmaina_id'],
   'api::consultation-library-category.consultation-library-category': ['legacy_motmaina_id'],
   'api::page.page': ['public_id', 'legacy_dr_tariq_id', 'legacy_motmaina_id'],
   'api::banner.banner': ['legacy_dr_tariq_id', 'legacy_motmaina_id'],
   'api::album.album': ['legacy_dr_tariq_id', 'legacy_motmaina_id'],
   'api::achievement.achievement': ['legacy_dr_tariq_id', 'legacy_motmaina_id'],
   // dr_tariq-only legacy tables: no motmaina id
-  'api::video-program.video-program': ['public_id', 'legacy_dr_tariq_id'],
+  'api::video-program.video-program': ['author', 'public_id', 'legacy_dr_tariq_id'],
   'api::video-category.video-category': ['legacy_dr_tariq_id'],
   'api::video-episode.video-episode': ['legacy_dr_tariq_id'],
   'api::book.book': ['legacy_dr_tariq_id'],
@@ -96,10 +96,12 @@ async function setFieldHints(strapi: Core.Strapi) {
 }
 
 // Admin labels (content-manager metadata). Blog and News forms must stay identical.
-const POST_LABELS = { medical_reference: 'Medical reference', references: 'References', focus_keyword: 'Focus keyword', search_intent: 'Search intent' };
+const POST_LABELS = { author_ref: 'Author', reviewers: 'Reviewers', medical_reference: 'Medical reference', references: 'References', focus_keyword: 'Focus keyword', search_intent: 'Search intent' };
 const FIELD_LABELS: Record<string, Record<string, string>> = {
   'api::blog.blog': POST_LABELS,
   'api::news-item.news-item': POST_LABELS,
+  'api::consultation-library.consultation-library': { author_ref: 'Author' },
+  'api::video-program.video-program': { author_ref: 'Author' },
 };
 
 async function setFieldLabels(strapi: Core.Strapi) {
@@ -123,6 +125,17 @@ async function setSeoLayout(strapi: Core.Strapi) {
   for (const uid of ['api::blog.blog', 'api::news-item.news-item']) await updateConf(strapi, uid, (c) => applyTrailingRows(c, SEO_ROW));
 }
 
+// Author picker (cms F10): the relation replaces the hidden string in the layout; reviewers on Blog and News only, identical on both.
+const AUTHOR_LAYOUT: Record<string, boolean> = {
+  'api::blog.blog': true,
+  'api::news-item.news-item': true,
+  'api::consultation-library.consultation-library': false,
+  'api::video-program.video-program': false,
+};
+async function setAuthorLayout(strapi: Core.Strapi) {
+  for (const [uid, reviewers] of Object.entries(AUTHOR_LAYOUT)) await updateConf(strapi, uid, (c) => applyAuthorLayout(c, reviewers));
+}
+
 export default {
   register({ strapi }: { strapi: Core.Strapi }) {
     registerAutoFields(strapi);
@@ -142,6 +155,7 @@ export default {
     await setFieldHints(strapi);
     await setFieldLabels(strapi);
     await setLeadingRows(strapi);
+    await setAuthorLayout(strapi);
     await setSeoLayout(strapi);
     await showVisibilityColumn(strapi);
     await syncVisibility(strapi); // backfill rows that predate `visibility`

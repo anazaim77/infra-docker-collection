@@ -45,3 +45,33 @@ export function applyTrailingRows(conf: any, rows: Row[]): boolean {
   conf.layouts.edit = next;
   return true;
 }
+
+/**
+ * Author picker (cms F10): the relation `author_ref` takes the slot of the hidden string `author` (or keeps its own slot on a re-run);
+ * `reviewers` (when asked) gets its own row right after, then `author` parks in a hidden row (hidden fields stay in the layout, like the legacy ids). Idempotent.
+ */
+export function applyAuthorLayout(conf: any, withReviewers: boolean): boolean {
+  const rows = conf.layouts.edit as Row[];
+  const names = ['author', 'author_ref', 'reviewers'];
+  const extra: Row[] = [...(withReviewers ? [[{ name: 'reviewers', size: 6 }]] : []), [{ name: 'author', size: 6 }]];
+  // Strapi appends a new field at the end: the first run takes the slot of `author`; once laid out (author_ref followed by the extra rows) its own slot is kept
+  const i = rows.findIndex((r) => r.some((f) => f.name === 'author_ref'));
+  const laid = i > -1 && JSON.stringify(rows.slice(i + 1, i + 1 + extra.length)) === JSON.stringify(extra);
+  const anchor = laid || !rows.some((r) => r.some((f) => f.name === 'author')) ? 'author_ref' : 'author';
+  const out: Row[] = [];
+  let placed = false;
+  for (const r of rows) {
+    const at = r.findIndex((f) => f.name === anchor);
+    const kept = r.filter((f) => !names.includes(f.name));
+    if (at > -1 && !placed) {
+      placed = true;
+      const size = r[at].size;
+      kept.splice(r.slice(0, at).filter((f) => !names.includes(f.name)).length, 0, { name: 'author_ref', size });
+      out.push(kept, ...extra);
+    } else if (kept.length) out.push(kept);
+  }
+  if (!placed) out.push([{ name: 'author_ref', size: 6 }], ...extra);
+  if (JSON.stringify(out) === JSON.stringify(rows)) return false;
+  conf.layouts.edit = out;
+  return true;
+}

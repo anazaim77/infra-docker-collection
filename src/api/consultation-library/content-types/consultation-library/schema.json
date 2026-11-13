@@ -75,6 +75,16 @@
         }
       }
     },
+    "author_ref": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::author.author",
+      "pluginOptions": {
+        "i18n": {
+          "localized": false
+        }
+      }
+    },
     "sort_order": {
       "type": "integer",
       "default": 0,

@@ -26,5 +26,5 @@ test('tag: only Super Admin deletes, create/read stay', () => {
   const ops = ['read', 'create', 'update', 'delete'].map((op) => p(op, 'api::tag.tag'));
   assert.deepEqual(ops.filter(keepDelete).map((x) => x.action.slice(CM.length)), ['read', 'create', 'update']);
   assert.ok(keepDelete(p('delete', 'api::blog.blog')));
-  for (const t of ['api::focus-keyword.focus-keyword', 'api::search-intent.search-intent']) assert.ok(!keepDelete(p('delete', t)) && keepDelete(p('create', t)));
+  for (const t of ['api::focus-keyword.focus-keyword', 'api::search-intent.search-intent', 'api::author.author']) assert.ok(!keepDelete(p('delete', t)) && keepDelete(p('create', t)));
 });
