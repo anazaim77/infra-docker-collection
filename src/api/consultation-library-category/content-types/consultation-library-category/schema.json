@@ -37,6 +37,7 @@
       "type": "relation",
       "relation": "manyToMany",
       "target": "api::site.site",
+      "required": true,
       "pluginOptions": {
         "i18n": {
           "localized": false
