@@ -6,8 +6,8 @@ import { SITE_TYPES } from './site-types';
 import { sitesFromQuery, withSites } from './site-filter-query';
 
 // cms F14 follow-up (LP-54): the built-in Filters menu shows the `sites` relation as a free text input. This dropdown (list-view `actions` zone,
-// next to Filters) lists every Site by name, fetched at runtime so a new Site needs no code change, and writes the same URL filter the built-in
-// "Sites is <name>" emits for one site (`$in` for several, OR), so the filter chip and the dropdown stay in sync. No "All sites" option: none selected = no filter.
+// next to Filters) lists every Site (label = name, value = code: only `code` is unique), fetched at runtime so a new Site needs no code change, and writes the same URL filter the built-in
+// "Sites is <code>" emits for one site (`$in` for several, OR), so the filter chip and the dropdown stay in sync. No "All sites" option: none selected = no filter.
 // Renders only on the 15 types with `sites` (uid list shared with the server: src/utils/site-types.ts). The CM context hook is not exported by
 // @strapi/strapi/admin (only by the content-manager internals), so the model uid comes from the route param `slug`.
 
@@ -15,14 +15,14 @@ const SiteFilter = () => {
   const { slug = '' } = useParams();
   const { get } = useFetchClient();
   const [{ query }, setQuery] = useQueryParams<Record<string, any>>();
-  const [names, setNames] = useState<string[]>([]);
+  const [sites, setSites] = useState<[string, string][]>([]);
   const has = SITE_TYPES.includes(slug);
 
   useEffect(() => {
     if (!has) return;
     let live = true;
     get('/content-manager/collection-types/api::site.site', { params: { page: 1, pageSize: 100, sort: 'name:ASC' } })
-      .then((res: any) => live && setNames([...new Set<string>((res.data?.results ?? []).map((s: any) => s.name).filter(Boolean))]))
+      .then((res: any) => live && setSites([...new Map<string, string>((res.data?.results ?? []).filter((s: any) => s.code).map((s: any) => [s.code, s.name || s.code])).entries()]))
       .catch(() => {}); // no read access or offline: only the current selection is shown
     return () => {
       live = false;
@@ -31,7 +31,8 @@ const SiteFilter = () => {
 
   if (!has) return null;
   const current = sitesFromQuery(query);
-  const options = [...names, ...current.filter((c) => !names.includes(c))]; // a URL filter for a name not (yet) loaded still shows
+  // one Site has an ar and an en row: the Map above de-duplicates by code; a URL code not (yet) loaded still shows, as its code
+  const options = [...sites, ...current.filter((c) => !sites.some(([k]) => k === c)).map((c): [string, string] => [c, c])];
   return (
     <MultiSelect
       size="S"
@@ -43,9 +44,9 @@ const SiteFilter = () => {
         setQuery({ filters: next.filters, page: next.page });
       }}
     >
-      {options.map((n) => (
-        <MultiSelectOption key={n} value={n}>
-          {n}
+      {options.map(([code, name]) => (
+        <MultiSelectOption key={code} value={code}>
+          {name}
         </MultiSelectOption>
       ))}
     </MultiSelect>
