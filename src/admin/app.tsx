@@ -5,6 +5,7 @@ import {
   defaultHtmlPreset,
   setPluginConfig,
 } from '@_sh/strapi-plugin-ckeditor';
+import SiteFilter from './site-filter';
 import Logo from './extensions/motmaina-logo.png';
 
 // Rich text preset "motmaina": legacy /acp CKEditor 5 toolbar (acp_includes/ckeditor.php) plus horizontal line and
@@ -157,7 +158,9 @@ export default {
   register() {
     setPluginConfig(CKEConfig());
   },
-  bootstrap(_app: StrapiApp) {
+  bootstrap(app: StrapiApp) {
+    // cms F14 follow-up (LP-54): Sites dropdown next to the list-view Filters button (the built-in relation filter is free text).
+    app.getPlugin('content-manager').injectComponent('listView', 'actions', { name: 'site-filter', Component: SiteFilter });
     // The admin ships <meta name="referrer" content="same-origin">, so YouTube/Vimeo previews in the editor get no
     // Referer and refuse to play (YouTube error 153). Send the bare origin to cross-origin embeds instead (no paths leak).
     document.querySelector('meta[name="referrer"]')?.setAttribute('content', 'strict-origin-when-cross-origin');

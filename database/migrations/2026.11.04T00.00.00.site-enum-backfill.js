@@ -4,6 +4,7 @@
 // User migrations run BEFORE the schema sync, which then drops the old `<table>_sites_lnk` tables (they are tracked),
 // so the data has to be carried over here: add the `site` column the sync would add anyway (same varchar(255), the
 // sync leaves it alone), fill it from the link, and keep a copy of each link table as `bak_m62_<table>_sites_lnk`.
+// cms F14: a link table of a table that already has the `site` column is the new live `sites` relation and is skipped.
 // Idempotent: tables without a link table (fresh DB, already migrated) are skipped, rows with `site` set are untouched.
 const CODES = ['motmaina', 'dr_tariq'];
 
@@ -15,6 +16,9 @@ async function up(knex) {
   for (const { name: link } of links) {
     const table = link.replace(/_sites_lnk$/, '');
     if (!(await knex.schema.hasTable(table)) || !(await knex.schema.hasColumn(table, 'document_id'))) continue;
+    // cms F14 (LP-54): the relation `sites` is back, so `<table>_sites_lnk` is a LIVE link table again. Once
+    // the column `site` is there (M6.2 ran, or the schema sync created it): leave the table alone, its rows are new and must not be compared with the old backup.
+    if (await knex.schema.hasColumn(table, 'site')) continue;
     const [cols] = await knex.raw(
       "select column_name as name from information_schema.columns where table_schema = database() and table_name = ? and column_name like '%\\_id' and column_name <> 'site_id'",
       [link]

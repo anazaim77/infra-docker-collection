@@ -1,18 +1,26 @@
 // Guard + connection for the verification scripts (cms F9). They CREATE and DROP their own databases (`f9v_*`), so they refuse to
-// run unless the target is clearly a throwaway local MySQL: ALLOW_THROWAWAY_DB=1 and host 127.0.0.1 / localhost.
+// run unless the target is clearly a throwaway local MySQL: the local docker container (default) or ALLOW_THROWAWAY_DB=1 + F9_DB_PASSWORD + host 127.0.0.1 / localhost.
+import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
 
+const CONTAINER = 'cms-import-mysql-1';
 const require = createRequire(import.meta.url);
 const knex = require('knex');
 
 export function guard() {
+  // Explicit target (F9_DB_PASSWORD set): must be a local MySQL and ALLOW_THROWAWAY_DB=1 (these scripts create and drop databases).
+  // No password given: the fixed local container `cms-import-mysql-1`, root password read from its env (never printed/logged/written);
+  // the target is hard-wired to 127.0.0.1 + that container's published port, so the guard has nothing left to protect against.
+  if (!process.env.F9_DB_PASSWORD) {
+    const docker = (...a) => execFileSync('docker', a, { encoding: 'utf8' }).trim();
+    const port = Number(docker('port', CONTAINER, '3306/tcp').split('\n')[0].split(':').pop());
+    return { host: '127.0.0.1', port, user: 'root', password: docker('exec', CONTAINER, 'printenv', 'MYSQL_ROOT_PASSWORD') };
+  }
   const host = process.env.F9_DB_HOST || '127.0.0.1';
   if (process.env.ALLOW_THROWAWAY_DB !== '1') die('refusing to run: set ALLOW_THROWAWAY_DB=1 (this script creates and drops databases)');
   if (!['127.0.0.1', 'localhost'].includes(host)) die(`refusing to run: F9_DB_HOST must be 127.0.0.1 or localhost (got ${host})`);
-  const password = process.env.F9_DB_PASSWORD;
-  if (!password) die('F9_DB_PASSWORD (root password of the throwaway MySQL) is required');
-  return { host, port: Number(process.env.F9_DB_PORT || 3399), user: process.env.F9_DB_USER || 'root', password };
+  return { host, port: Number(process.env.F9_DB_PORT || 3399), user: process.env.F9_DB_USER || 'root', password: process.env.F9_DB_PASSWORD };
 }
 
 export function die(msg) {

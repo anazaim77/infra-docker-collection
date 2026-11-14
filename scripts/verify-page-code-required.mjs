@@ -14,7 +14,8 @@ await withStrapi(async (app) => {
   const made = [];
   try {
     // Strapi 5 validates `required` when publishing (drafts may be incomplete), so every check goes through publish()
-    const draft = async (data) => { const d = await docs.create({ locale: 'ar', data: { site: 'motmaina', ...data } }); made.push(d.documentId); return d; };
+    const siteId = async (code) => (await app.documents('api::site.site').findFirst({ locale: 'ar', filters: { code } })).documentId;
+    const draft = async (data) => { const d = await docs.create({ locale: 'ar', data: { sites: [await siteId('motmaina')], ...data } }); made.push(d.documentId); return d; };
     const nocode = await draft({ title: 'f12 no code' });
     check('publish without code is rejected', await rejects(docs.publish({ documentId: nocode.documentId, locale: 'ar' })));
     const empty = await draft({ title: 'f12 empty code', code: '' });
@@ -29,7 +30,7 @@ await withStrapi(async (app) => {
     await docs.update({ documentId: a.documentId, locale: 'ar', data: { code: null } });
     check('publish after clearing the code is rejected', await rejects(docs.publish({ documentId: a.documentId, locale: 'ar' })));
     await docs.update({ documentId: a.documentId, locale: 'ar', data: { code } });
-    const dup = await draft({ title: 'f12 dup', site: 'dr_tariq', code }).catch((e) => { console.log(`  rejected: ${String(e.message).slice(0, 90)}`); return null; });
+    const dup = await draft({ title: 'f12 dup', sites: [await siteId('dr_tariq')], code }).catch((e) => { console.log(`  rejected: ${String(e.message).slice(0, 90)}`); return null; });
     check('duplicate code is rejected (on create or publish)', dup === null || await rejects(docs.publish({ documentId: dup.documentId, locale: 'ar' })));
   } finally {
     for (const documentId of made) await docs.delete({ documentId });

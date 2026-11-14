@@ -59,13 +59,10 @@
       "target": "api::book.book",
       "mappedBy": "publishers"
     },
-    "site": {
-      "type": "enumeration",
-      "enum": [
-        "motmaina",
-        "dr_tariq",
-        "both"
-      ],
+    "sites": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::site.site",
       "required": true,
       "pluginOptions": {
         "i18n": {

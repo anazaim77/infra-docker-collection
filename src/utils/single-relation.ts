@@ -14,16 +14,17 @@ const list = (v: any): any[] => (v == null ? [] : Array.isArray(v) ? v : [v]);
 
 // Number of distinct related values left on a document after a write. `value` is the field of the write payload
 // (array / single = replace, { set, connect, disconnect } = patch of `existing`, null = clear). undefined = field untouched.
-export function relationCountAfter(existing: Ref[], value: any): number {
-  if (value === null) return 0;
+export function relationRowsAfter(existing: Ref[], value: any): Ref[] {
+  if (value === null) return [];
   const patch = typeof value === 'object' && !Array.isArray(value) && ['set', 'connect', 'disconnect'].some((k) => k in value);
   const ops = patch ? value : { set: list(value) };
   let rows: Ref[] = (ops.set !== undefined ? list(ops.set) : existing).map(ref);
   const gone = list(ops.disconnect).map(ref);
   rows = rows.filter((r) => !gone.some((g) => same(r, g)));
   for (const c of list(ops.connect).map(ref)) if (!rows.some((r) => same(r, c))) rows.push(c);
-  return rows.filter((r, i) => rows.findIndex((o) => same(o, r)) === i).length;
+  return rows.filter((r, i) => rows.findIndex((o) => same(o, r)) === i);
 }
+export const relationCountAfter = (existing: Ref[], value: any): number => relationRowsAfter(existing, value).length;
 
 export function registerSingleRelation(strapi: Core.Strapi) {
   strapi.documents.use(async (ctx: any, next: () => Promise<any>) => {

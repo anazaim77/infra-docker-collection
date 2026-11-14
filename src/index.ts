@@ -6,8 +6,10 @@ import { showVisibilityColumn, syncVisibility } from './utils/publish-rules';
 import { registerStatusSortFix } from './utils/status-sort';
 import { ensureUploadDefaults } from './utils/upload-settings';
 import { ensureSites } from './utils/sites';
+import { restoreSiteLinks } from './utils/site-links';
 import { applyAuthorLayout, applyLabels, applyLeadingRows, applyTrailingRows, updateConf } from './utils/cm-config';
-import { registerSingleRelation } from './utils/single-relation';
+import { registerSingleRelation, relationRowsAfter } from './utils/single-relation';
+import { registerSiteSync, SITE_TYPES } from './utils/site-sync';
 import { registerSeoFill } from './utils/seo-fill';
 import { closePublicRole, dropDefaultTokens, ensureRoles } from './utils/roles';
 
@@ -82,13 +84,7 @@ const FIELD_HINTS: Record<string, Record<string, { description: string; placehol
   },
 };
 
-// LP-54 (cms F13): `site` has the value `both` on every content type that has the field.
-const SITE_HINT = { description: 'both = shown on motmaina and dr_tariq. A third site needs the relation `sites` (cms M6.2).', placeholder: 'Choose a site' };
-
 async function setFieldHints(strapi: Core.Strapi) {
-  for (const [uid, ct] of Object.entries(strapi.contentTypes)) {
-    if (uid.startsWith('api::') && ct.attributes?.site?.type === 'enumeration') (FIELD_HINTS[uid] ??= {}).site = SITE_HINT;
-  }
   const svc = strapi.plugin('content-manager').service('content-types');
   for (const [uid, fields] of Object.entries(FIELD_HINTS)) {
     const ct = strapi.contentType(uid as any);
@@ -100,6 +96,23 @@ async function setFieldHints(strapi: Core.Strapi) {
     await svc.updateConfiguration(ct, { settings, metadatas, layouts });
   }
 }
+
+// LP-54 (cms F14): `sites` (relation to Site) is the only site field: shown by name in the list, with a hint in the edit view.
+async function setSiteFields(strapi: Core.Strapi) {
+  for (const uid of SITE_TYPES) {
+    await updateConf(strapi, uid, (c) => {
+      let changed = applyLabels(c, { sites: 'Sites' });
+      const s = c.metadatas.sites?.edit;
+      const l = c.metadatas.sites?.list;
+      if (l && (l.mainField !== 'name' || l.label !== 'Sites' || l.sortable !== false || l.searchable !== false)) { Object.assign(l, { mainField: 'name', label: 'Sites', sortable: false, searchable: false }); changed = true; }
+      const cols: string[] = c.layouts.list;
+      if (!cols.includes('sites')) { c.layouts.list = [...cols, 'sites']; changed = true; }
+      if (s && s.description !== SITES_HINT) { s.description = SITES_HINT; changed = true; }
+      return changed;
+    });
+  }
+}
+const SITES_HINT = 'Websites that show this entry. At least one.';
 
 // Admin labels (content-manager metadata). Blog and News forms must stay identical.
 const POST_LABELS = { author_ref: 'Author', reviewers: 'Reviewers', medical_reference: 'Medical reference', references: 'References', focus_keyword: 'Focus keyword', search_intent: 'Search intent' };
@@ -146,6 +159,7 @@ export default {
   register({ strapi }: { strapi: Core.Strapi }) {
     registerAutoFields(strapi);
     registerSingleRelation(strapi);
+    registerSiteSync(strapi, relationRowsAfter);
     registerSeoFill(strapi);
     registerInviteMail(strapi);
   },
@@ -157,9 +171,11 @@ export default {
     await ensureUploadDefaults(strapi);
     await ensureLocales(strapi);
     await ensureSites(strapi);
+    await restoreSiteLinks(strapi, SITE_TYPES); // cms F14 follow-up 3: links from the backup of the dropped `site` column (after the schema sync)
     await hideLegacyFields(strapi);
     await setFieldHints(strapi);
     await setFieldLabels(strapi);
+    await setSiteFields(strapi);
     await setLeadingRows(strapi);
     await setAuthorLayout(strapi);
     await setSeoLayout(strapi);
