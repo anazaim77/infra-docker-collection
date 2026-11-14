@@ -171,7 +171,7 @@ export default {
     await ensureUploadDefaults(strapi);
     await ensureLocales(strapi);
     await ensureSites(strapi);
-    await restoreSiteLinks(strapi); // cms F14 follow-up 3: links from the backup of the dropped `site` column (after the schema sync)
+    await restoreSiteLinks(strapi, SITE_TYPES); // cms F14 follow-up 3: links from the backup of the dropped `site` column (after the schema sync)
     await hideLegacyFields(strapi);
     await setFieldHints(strapi);
     await setFieldLabels(strapi);

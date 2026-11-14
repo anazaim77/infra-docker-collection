@@ -1,17 +1,20 @@
 import type { Core } from '@strapi/strapi';
-import { SITE_TYPES } from './site-sync';
 
 // cms F14 follow-up 3 (LP-54): turns the backup of the dropped column `site` (database/migrations/2026.11.14*, `bak_f14_site_<table>`) into rows of
 // the link tables of the relation `sites`, in the format Strapi writes itself: one link row per document ROW (draft and published, every locale),
 // pointing to the Site row of the SAME locale (Site has no draft/publish), `site_ord` 1 (2 for the second site of a legacy `both`).
+// `uids` = SITE_TYPES (passed in so this file has no relative import and stays loadable by the node runner).
 // Idempotent and additive: `insert ignore` of rows that are missing; existing links are never changed or removed; no backup table -> nothing to do.
 // Rows are matched by (document_id, locale, published), not by id. A Site row missing for a locale falls back to `ar`.
-const MAP = [['motmaina', 'motmaina', 1], ['dr_tariq', 'dr_tariq', 1], ['both', 'motmaina', 1], ['both', 'dr_tariq', 2]] as const;
+export const MAP = [['motmaina', 'motmaina', 1], ['dr_tariq', 'dr_tariq', 1], ['both', 'motmaina', 1], ['both', 'dr_tariq', 2]] as const;
 
-export async function restoreSiteLinks(strapi: Core.Strapi): Promise<Record<string, { inserted: number; unmatched: number }>> {
+/** legacy `site` value -> [site code, site_ord][] (unknown value / NULL -> none) */
+export const linksOf = (site: string | null | undefined): [string, number][] => MAP.filter((m) => m[0] === site).map((m) => [m[1], m[2]]);
+
+export async function restoreSiteLinks(strapi: Core.Strapi, uids: readonly string[]): Promise<Record<string, { inserted: number; unmatched: number }>> {
   const knex = strapi.db.connection;
   const out: Record<string, { inserted: number; unmatched: number }> = {};
-  for (const uid of SITE_TYPES) {
+  for (const uid of uids) {
     const meta: any = strapi.db.metadata.get(uid as any);
     const bak = `bak_f14_site_${meta.tableName}`;
     if (!(await knex.schema.hasTable(bak))) continue;
