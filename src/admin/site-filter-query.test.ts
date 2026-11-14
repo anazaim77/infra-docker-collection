@@ -2,39 +2,58 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SITE_TYPES as ADMIN_TYPES } from './site-types.ts';
 import { SITE_TYPES } from '../utils/site-sync.ts';
-import { siteFromQuery, withSite } from './site-filter-query.ts';
+import { sitesFromQuery, withSites } from './site-filter-query.ts';
 
 const q = { page: '3', sort: 'title:ASC', _q: 'abc', filters: { $and: [{ title: { $contains: 'x' } }] } };
+const own = (n: any) => n.filters.$and[1].sites.name;
 
-test('build then parse round trip (value is encoded for the URL writer)', () => {
-  const n = withSite(q, 'Dr. Tariq & Co');
-  assert.deepEqual(n.filters.$and[1], { sites: { name: { $eq: 'Dr.%20Tariq%20%26%20Co' } } });
-  // the router decodes once on the way back
-  const back = { ...n, filters: { $and: [n.filters.$and[0], { sites: { name: { $eq: decodeURIComponent(n.filters.$and[1].sites.name.$eq) } } }] } };
-  assert.equal(siteFromQuery(back), 'Dr. Tariq & Co');
+test('0 sites: no sites entry, other filters kept; none left removes the filters key', () => {
+  assert.deepEqual(withSites(q, []).filters, q.filters);
+  assert.equal(withSites({ page: '2' }, []).filters, undefined);
+  assert.deepEqual(sitesFromQuery({}), []);
+  assert.deepEqual(sitesFromQuery(q), []);
 });
 
-test('keeps other params, resets page, replaces its own filter', () => {
-  const n = withSite(withSite(q, 'Motmaina'), 'Dr. Tariq');
+test('1 site: built-in $eq shape; 2 and 3 sites: $in list in order', () => {
+  assert.deepEqual(own(withSites(q, ['Motmaina'])), { $eq: 'Motmaina' });
+  assert.deepEqual(own(withSites(q, ['Dr. Tariq', 'Motmaina'])), { $in: ['Dr.%20Tariq', 'Motmaina'] });
+  assert.deepEqual(own(withSites(q, ['a', 'b', 'c'])), { $in: ['a', 'b', 'c'] });
+});
+
+test('round trip incl. special characters (writer encodes, router decodes once)', () => {
+  const dec = (v: any) => (typeof v === 'string' ? decodeURIComponent(v) : v.map(decodeURIComponent));
+  for (const names of [['Dr. Tariq & Co'], ['Dr. Tariq', 'Motmaina & Co', 'a b.c/d?e=f#g']]) {
+    const n = withSites(q, names);
+    const [k, v]: any = Object.entries(own(n))[0];
+    const back = { ...n, filters: { $and: [n.filters.$and[0], { sites: { name: { [k]: dec(v) } } }] } };
+    assert.deepEqual(sitesFromQuery(back), names);
+  }
+});
+
+test('parses a stored $eq, a built-in chip and an $in given as array or qs object', () => {
+  assert.deepEqual(sitesFromQuery({ filters: { $and: [{ sites: { name: { $eq: 'A' } } }] } }), ['A']);
+  assert.deepEqual(sitesFromQuery({ filters: { $and: [{ sites: { name: { $in: ['A', 'B'] } } }] } }), ['A', 'B']);
+  assert.deepEqual(sitesFromQuery({ filters: { $and: [{ sites: { name: { $in: { 0: 'A', 1: 'B' } } } }] } }), ['A', 'B']);
+});
+
+test('keeps other params, resets page, replaces its own entry', () => {
+  const n = withSites(withSites(q, ['Motmaina', 'Dr. Tariq']), ['Dr. Tariq']);
   assert.equal(n.page, '1');
   assert.equal(n.sort, 'title:ASC');
   assert.equal(n._q, 'abc');
   assert.equal(n.filters.$and.length, 2);
   assert.deepEqual(n.filters.$and[0], { title: { $contains: 'x' } });
-  assert.equal(n.filters.$and[1].sites.name.$eq, 'Dr.%20Tariq');
+  assert.deepEqual(own(n), { $eq: 'Dr.%20Tariq' });
+  // a built-in chip is replaced, not duplicated
+  assert.equal(withSites({ filters: { $and: [{ sites: { name: { $eq: 'Old' } } }] } }, ['New']).filters.$and.length, 1);
 });
 
-test('all sites removes the filter, and the empty filters key', () => {
-  assert.deepEqual(withSite(q, '').filters, q.filters);
-  const only = withSite({ page: '2' }, 'Motmaina');
-  assert.deepEqual(withSite(only, '').filters, undefined);
-  assert.equal(siteFromQuery({}), '');
-  assert.equal(siteFromQuery(q), '');
-});
-
-test('a built-in sites chip is replaced too', () => {
-  const n = withSite({ filters: { $and: [{ sites: { name: { $eq: 'Old' } } }] } }, 'New');
-  assert.equal(n.filters.$and.length, 1);
+test('a sites filter that cannot be represented is kept', () => {
+  const odd = { sites: { name: { $contains: 'x' } } };
+  const n = withSites({ filters: { $and: [odd] } }, ['A', 'B']);
+  assert.deepEqual(n.filters.$and[0], odd);
+  assert.equal(n.filters.$and.length, 2);
+  assert.deepEqual(sitesFromQuery(n), ['A', 'B']);
 });
 
 test('admin copy of the site type list equals the server one', () => {
