@@ -4,7 +4,7 @@ import { applyPlan, groupDocuments, planBackfill } from './backfill-page-codes.m
 import { withoutCode } from './list-pages-without-code.mjs';
 
 const T = (n) => new Date(n).toISOString();
-const row = (documentId, locale, site, legacy, code, updatedAt = 10) => ({ documentId, locale, site, legacy_motmaina_id: site === 'motmaina' ? legacy : null, legacy_dr_tariq_id: site === 'dr_tariq' ? legacy : null, code, title: `t${documentId}`, updatedAt: T(updatedAt) });
+const row = (documentId, locale, site, legacy, code, updatedAt = 10) => ({ documentId, locale, sites: site ? [{ code: site }] : [], legacy_motmaina_id: site === 'motmaina' ? legacy : null, legacy_dr_tariq_id: site === 'dr_tariq' ? legacy : null, code, title: `t${documentId}`, updatedAt: T(updatedAt) });
 
 // in-memory Document Service: update touches the draft (and syncs the other locale drafts), publish copies draft -> published for that locale
 function fake(drafts, pubs) {

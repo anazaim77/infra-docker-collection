@@ -6,6 +6,7 @@ import { showVisibilityColumn, syncVisibility } from './utils/publish-rules';
 import { registerStatusSortFix } from './utils/status-sort';
 import { ensureUploadDefaults } from './utils/upload-settings';
 import { ensureSites } from './utils/sites';
+import { restoreSiteLinks } from './utils/site-links';
 import { applyAuthorLayout, applyLabels, applyLeadingRows, applyTrailingRows, updateConf } from './utils/cm-config';
 import { registerSingleRelation, relationRowsAfter } from './utils/single-relation';
 import { registerSiteSync, SITE_TYPES } from './utils/site-sync';
@@ -83,13 +84,7 @@ const FIELD_HINTS: Record<string, Record<string, { description: string; placehol
   },
 };
 
-// LP-54: `site` is an internal legacy field (hidden in the admin, see setSiteFields).
-const SITE_HINT = { description: 'Internal, derived from Sites (legacy, removed in the cleanup task).', placeholder: '' };
-
 async function setFieldHints(strapi: Core.Strapi) {
-  for (const [uid, ct] of Object.entries(strapi.contentTypes)) {
-    if (uid.startsWith('api::') && ct.attributes?.site?.type === 'enumeration') (FIELD_HINTS[uid] ??= {}).site = SITE_HINT;
-  }
   const svc = strapi.plugin('content-manager').service('content-types');
   for (const [uid, fields] of Object.entries(FIELD_HINTS)) {
     const ct = strapi.contentType(uid as any);
@@ -102,20 +97,16 @@ async function setFieldHints(strapi: Core.Strapi) {
   }
 }
 
-// LP-54 (cms F14): the relation `sites` is what editors set; the enumeration is shown read-only as "Primary site" (the list filter still uses it).
+// LP-54 (cms F14): `sites` (relation to Site) is the only site field: shown by name in the list, with a hint in the edit view.
 async function setSiteFields(strapi: Core.Strapi) {
   for (const uid of SITE_TYPES) {
     await updateConf(strapi, uid, (c) => {
-      const e = c.metadatas.site?.edit;
+      let changed = applyLabels(c, { sites: 'Sites' });
       const s = c.metadatas.sites?.edit;
-      let changed = applyLabels(c, { site: 'Primary site', sites: 'Sites' });
-      if (e && e.editable !== false) { e.editable = false; changed = true; }
-      // follow-up: `site` is an internal/legacy field (not shown in the UI): hidden in the edit view, its list column replaced by the Sites names
-      if (e && e.visible !== false) { e.visible = false; changed = true; }
       const l = c.metadatas.sites?.list;
       if (l && (l.mainField !== 'name' || l.label !== 'Sites' || l.sortable !== false || l.searchable !== false)) { Object.assign(l, { mainField: 'name', label: 'Sites', sortable: false, searchable: false }); changed = true; }
       const cols: string[] = c.layouts.list;
-      if (cols.includes('site') || !cols.includes('sites')) { c.layouts.list = (cols.includes('site') ? cols.map((x) => (x === 'site' ? 'sites' : x)) : [...cols, 'sites']).filter((x, i, a) => a.indexOf(x) === i); changed = true; }
+      if (!cols.includes('sites')) { c.layouts.list = [...cols, 'sites']; changed = true; }
       if (s && s.description !== SITES_HINT) { s.description = SITES_HINT; changed = true; }
       return changed;
     });
@@ -180,6 +171,7 @@ export default {
     await ensureUploadDefaults(strapi);
     await ensureLocales(strapi);
     await ensureSites(strapi);
+    await restoreSiteLinks(strapi); // cms F14 follow-up 3: links from the backup of the dropped `site` column (after the schema sync)
     await hideLegacyFields(strapi);
     await setFieldHints(strapi);
     await setFieldLabels(strapi);

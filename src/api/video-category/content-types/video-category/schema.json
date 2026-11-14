@@ -39,18 +39,6 @@
       "target": "api::video-program.video-program",
       "mappedBy": "category"
     },
-    "site": {
-      "type": "enumeration",
-      "enum": [
-        "motmaina",
-        "dr_tariq"
-      ],
-      "pluginOptions": {
-        "i18n": {
-          "localized": false
-        }
-      }
-    },
     "sites": {
       "type": "relation",
       "relation": "manyToMany",

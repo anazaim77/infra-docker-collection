@@ -70,15 +70,15 @@ export const dateOf = (v) => (v instanceof Date && !Number.isNaN(+v) && +v > 0 ?
 /** public_id rule (plan §4): motmaina = legacy id, dr_tariq = 100000 + legacy id. */
 export const publicId = (ctx, legacyId) => (ctx.site.code === 'motmaina' ? legacyId : 100000 + legacyId);
 
-/** Filter: the entry belongs to the importing site (legacy enumeration OR the sites relation, cms F14 follow-up, LP-54). */
-export const onSite = (site) => ({ $or: [{ site: site.code }, { sites: { documentId: site.documentId } }] });
+/** Filter: the entry is linked to the importing site (relation `sites`, cms F14, LP-54). */
+export const onSite = (site) => ({ sites: { documentId: site.documentId } });
 
 /** legacy id -> documentId of every imported document of `uid` for the current site (for relations). */
 export async function idMap(ctx, uid) {
   const { site, strapi } = ctx;
   const rows = await strapi.documents(uid).findMany({
     locale: 'ar', status: 'draft', fields: ['documentId', site.legacyField], limit: 100000,
-    filters: onSite(site), // an entry shared with both sites has site NULL, so match the relation too
+    filters: onSite(site),
   });
   return new Map(rows.map((r) => [r[site.legacyField], r.documentId]));
 }
@@ -139,7 +139,7 @@ export async function ensureTargetLocale(strapi, uid, data, locale = 'en') {
 
 /**
  * Idempotent upsert of one legacy row (= one document, `ar` + optional `en` locale row).
- * Lookup: `legacyField = legacyId` AND the entry is on the importing site (`onSite`: `site` = its code or the `sites` relation contains it). Found -> update, else create.
+ * Lookup: `legacyField = legacyId` AND the entry is on the importing site (`onSite`: the `sites` relation contains it). Found -> update, else create.
  *   ar, en : localized fields per locale (en omitted/null -> no en row)
  *   shared : fields written on every locale row (relations are NOT copied between locales by Strapi, M3.4 note)
  *   date : legacy TimeStamp/Date -> `published_date` (createdAt / updatedAt / publishedAt keep their system meaning, cms M3.8)
@@ -156,12 +156,12 @@ export async function upsert(ctx, table, { uid, legacyId, ar, en = null, shared 
   const dp = strapi.contentType(uid).options?.draftAndPublish;
   // draft rows always exist, published rows do not for drafts -> look up the draft or a draft-only document is duplicated
   const status = dp ? { status: 'draft' } : {};
-  const withSite = { ...shared, ...(legacyId != null && { [site.legacyField]: legacyId }), site: site.code, ...(date && { published_date: date }) };
+  const withSite = { ...shared, ...(legacyId != null && { [site.legacyField]: legacyId }), ...(date && { published_date: date }) };
 
   const found = await docs.findFirst({
     locale: 'ar',
     ...status,
-    filters: { ...(match ?? { [site.legacyField]: legacyId }), ...onSite(site) }, // an entry an editor shared with both sites is found too
+    filters: { ...(match ?? { [site.legacyField]: legacyId }), ...onSite(site) }, // an entry an editor shared with other sites is found too
   });
   const write = dp ? { status: 'draft' } : {};
 
@@ -169,7 +169,7 @@ export async function upsert(ctx, table, { uid, legacyId, ar, en = null, shared 
   try {
   if (found) {
     documentId = found.documentId;
-    // additive: never removes a site (the site-sync middleware derives the legacy `site` from the final relation, cms F14, LP-54)
+    // additive: never removes a site (cms F14, LP-54)
     withSite.sites = { connect: [site.documentId] };
     await docs.update({ documentId, locale: 'ar', ...write, data: { ...withSite, ...ar } });
     row.updated++;

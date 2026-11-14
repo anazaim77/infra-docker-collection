@@ -9,13 +9,13 @@ import { createRequire } from 'node:module';
 import { DRT_CODES, defaultCode, hasCode } from './import/page-codes.mjs';
 
 export const UID = 'api::page.page';
-const FIELDS = ['documentId', 'locale', 'code', 'site', 'legacy_motmaina_id', 'legacy_dr_tariq_id', 'title', 'updatedAt'];
+const FIELDS = ['documentId', 'locale', 'code', 'legacy_motmaina_id', 'legacy_dr_tariq_id', 'title', 'updatedAt'];
 
 /** Every row (all locales) of a status, paged by 500 (limit -1 is not accepted by the Document Service). */
 export async function readRows(strapi, status) {
   const out = [];
   for (let start = 0; ; start += 500) {
-    const page = await strapi.documents(UID).findMany({ locale: '*', status, fields: FIELDS, start, limit: 500, sort: ['documentId', 'locale'] });
+    const page = await strapi.documents(UID).findMany({ locale: '*', status, fields: FIELDS, populate: { sites: { fields: ['code'] } }, start, limit: 500, sort: ['documentId', 'locale'] });
     out.push(...page);
     if (page.length < 500) return out;
   }
@@ -30,7 +30,7 @@ export function groupDocuments(drafts, pubs) {
   for (const d of docs.values()) {
     const rows = [...d.drafts, ...d.pubs];
     const first = (k) => rows.find((r) => r[k] != null)?.[k] ?? null;
-    d.site = first('site');
+    d.site = rows.flatMap((r) => (r.sites ?? []).map((x) => x.code))[0] ?? null; // cms F14: the code of the (first) site relation
     d.legacy_motmaina_id = first('legacy_motmaina_id');
     d.legacy_dr_tariq_id = first('legacy_dr_tariq_id');
     d.title = (d.drafts.find((r) => r.locale === 'ar') ?? rows[0])?.title ?? '';
