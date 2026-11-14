@@ -1,6 +1,6 @@
 // cms F14 follow-up 4 (LP-54) e2e: `sites` is `required: true`. Boots Strapi in-process against a THROWAWAY MySQL (database `f9v_sitesreq_*`, dropped at the end) and checks,
 // through the Document Service, what the required flag does together with the "Choose at least one site" middleware (src/utils/site-sync.ts) and the importer write shapes.
-// Run: ALLOW_THROWAWAY_DB=1 F9_DB_PASSWORD=... [F9_DB_HOST=127.0.0.1 F9_DB_PORT=3399] npm run e2e:sites-required. No .env is read.
+// Run: npm run e2e:sites-required (needs docker; root password read from the container cms-import-mysql-1 env, never printed). Override: ALLOW_THROWAWAY_DB=1 F9_DB_PASSWORD=... [F9_DB_HOST F9_DB_PORT]. No .env is read.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { createRequire } from 'node:module';
