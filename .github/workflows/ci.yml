@@ -1,0 +1,46 @@
+name: ci
+
+on:
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Unit tests
+        run: npm test
+
+      # Secrets must never be committed. Docker image instead of gitleaks-action (that one needs a paid licence on org repos).
+      - name: Secret scan (PR commits)
+        run: |
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.21.2 git /repo \
+            --log-opts="${{ github.event.pull_request.base.sha }}..${{ github.sha }}" --redact --verbose
+
+      # Report only: there are known findings today, so it must not block merges yet.
+      - name: Dependency audit (non-blocking)
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high
