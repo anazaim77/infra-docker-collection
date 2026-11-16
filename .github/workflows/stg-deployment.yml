@@ -145,6 +145,7 @@ jobs:
           SENTRY_ENVIRONMENT: ${{ vars.SENTRY_ENVIRONMENT || 'staging' }}
           PUBLIC_URL: ${{ vars.PUBLIC_URL }}
           ADMIN_URL: ${{ vars.ADMIN_URL }}
+          PRODUCTION_SITE_URL: ${{ vars.PRODUCTION_SITE_URL }}
         run: |
           set -euo pipefail
           umask 077
