@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { relationCountAfter as n } from './single-relation.ts';
+import { relationCountAfter as n, ONE_BY_TYPE } from './single-relation.ts';
 
 const a = { id: 1, documentId: 'a' };
 
@@ -24,4 +24,20 @@ test('connect / disconnect on an existing value', () => {
   assert.equal(n([a], { disconnect: [{ documentId: 'a' }] }), 0); // clear
   assert.equal(n([a], { connect: [{ documentId: 'a', id: 1 }] }), 1); // same value again
   assert.equal(n([a], { connect: ['b'], disconnect: ['zzz'] }), 2);
+});
+
+test('per-type guarded fields (cms F18)', () => {
+  const f = (uid: string) => Object.keys(ONE_BY_TYPE[uid] ?? {}).sort();
+  assert.deepEqual(f('api::blog.blog'), ['author_ref', 'focus_keyword', 'search_intent']);
+  assert.deepEqual(f('api::news-item.news-item'), ['author_ref', 'focus_keyword', 'search_intent']);
+  assert.deepEqual(f('api::consultation-library.consultation-library'), ['author_ref']);
+  assert.deepEqual(f('api::video-program.video-program'), ['author_ref']);
+  assert.deepEqual(f('api::book.book'), []);
+  for (const m of Object.values(ONE_BY_TYPE)) assert.ok(!('reviewers' in m) && !('tags' in m));
+});
+
+test('author_ref payloads', () => {
+  assert.equal(n([], { connect: ['a', 'b'] }), 2); // the LP-58 create repro
+  assert.equal(n([a], { connect: ['b'], disconnect: ['a'] }), 1);
+  assert.equal(n([a], null), 0);
 });

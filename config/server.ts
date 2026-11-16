@@ -1,12 +1,14 @@
 import type { Core } from '@strapi/strapi';
 import { syncVisibility } from '../src/utils/publish-rules';
 
-const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Server => ({
+const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Server & { productionSiteUrl: string } => ({
   host: env('HOST', '0.0.0.0'),
   port: env.int('PORT', 1337),
   // Public base URL of the CMS (used in emails such as password reset). Blank = derived from host/port.
   url: env('PUBLIC_URL', ''),
   // true behind a TLS-terminating proxy (staging/prod): trusts X-Forwarded-Proto so admin cookies get the secure flag.
+  // Base URL of the public motmaina site (cms F19, LP-59): SEO canonical / og:url of Blog and News. Empty = both stay empty.
+  productionSiteUrl: env('PRODUCTION_SITE_URL', ''),
   proxy: env.bool('SERVER_PROXY', false),
   app: {
     keys: env.array('APP_KEYS')!,

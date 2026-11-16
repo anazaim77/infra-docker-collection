@@ -4,7 +4,7 @@ import type { Core } from '@strapi/strapi';
 // Document Service middleware fills the EMPTY values from title, body and cover on create / update / publish; values an editor wrote are
 // never touched, a deleted value is filled again on the next write. The pure logic is exported for the unit tests.
 const TYPES = ['api::blog.blog', 'api::news-item.news-item'];
-export const MAX = { metaTitle: 60, metaDescription: 160, ogTitle: 70, ogDescription: 200 };
+export const MAX = { metaTitle: 60, metaDescription: 160, ogTitle: 70, ogDescription: 200, twitter: 70, twitterDescription: 200 };
 
 const ENTITIES: Record<string, string> = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 const BLOCK = 'p|div|br|hr|li|ul|ol|h[1-6]|tr|td|th|table|blockquote|section|article|figure|figcaption|pre';
@@ -58,6 +58,21 @@ export interface SeoSource {
   title?: unknown;
   content?: unknown;
   cover?: unknown;
+  /** Tag names in relation order (cms F19, LP-59): empty keywords become `a, b`. */
+  tags?: string[];
+  /** Public page URL (motmaina.com) or null/empty when the entry is not on the motmaina site: fills empty canonicalURL and openGraph.ogUrl. */
+  url?: string | null;
+}
+
+const ROUTES: Record<string, string> = { 'api::blog.blog': 'blogs', 'api::news-item.news-item': 'news' };
+
+/** `https://motmaina.com/{locale}/blogs|news/{slug}` (slug percent-encoded); null without a base URL, slug, or motmaina site, or when longer than
+ *  255 characters (the `string` limit of canonicalURL / ogUrl: a long Arabic slug percent-encoded exceeds it and would make the whole write fail; cms F19 follow-up). */
+export function pageUrl(base: unknown, uid: string, locale: unknown, slug: unknown, onMotmaina: boolean): string | null {
+  const b = typeof base === 'string' ? base.trim().replace(/\/+$/, '') : '';
+  if (!b || !onMotmaina || !ROUTES[uid] || empty(slug) || empty(locale)) return null;
+  const url = `${b}/${locale}/${ROUTES[uid]}/${encodeURIComponent(String(slug))}`;
+  return url.length > 255 ? null : url;
 }
 
 /** Returns `seo` with every empty value filled from `src`; non-empty values are kept. Input is not mutated. */
@@ -71,10 +86,15 @@ export function fillSeo(seo: Record<string, any> | null | undefined, src: SeoSou
   put(og, 'ogImage', cover);
   put(og, 'ogTitle', cutWords(s.metaTitle, MAX.ogTitle));
   put(og, 'ogDescription', cutWords(s.metaDescription, MAX.ogDescription));
-  put(s, 'twitterTitle', og.ogTitle);
-  put(s, 'twitterDescription', og.ogDescription);
-  put(s, 'twitterImage', cover);
-  put(s, 'twitterCard', cardFor(!empty(s.twitterImage)));
+  put(og, 'ogType', 'article');
+  put(og, 'ogUrl', src.url);
+  put(s, 'keywords', (src.tags ?? []).filter((t) => !empty(t)).join(', '));
+  put(s, 'canonicalURL', src.url);
+  // Twitter is derived (hidden in the form): always rewritten from the effective meta values
+  s.twitterCard = 'summary_large_image';
+  s.twitterTitle = cutWords(s.metaTitle, MAX.twitter) || null;
+  s.twitterDescription = cutWords(s.metaDescription, MAX.twitterDescription) || null;
+  s.twitterImage = mediaRef(s.metaImage);
   if (Object.keys(og).length) s.openGraph = og;
   return s;
 }
@@ -95,9 +115,44 @@ export function seoForWrite(seo: any): Record<string, any> | null {
 
 const POPULATE = {
   cover_image: true,
+  tags: { fields: ['name'] },
+  sites: { fields: ['code'] },
   seo: { populate: { metaImage: true, twitterImage: true, openGraph: { populate: { ogImage: true } } } },
 };
-const TOUCHES = ['title', 'content', 'cover_image', 'seo'];
+const TOUCHES = ['title', 'content', 'cover_image', 'seo', 'tags', 'slug', 'sites'];
+
+// Relation value of a Document Service write -> refs (documentId string / numeric id). Array or {set} replaces; {connect}/{disconnect} edit `current`.
+export function relationRefs(val: any, current: any[]): any[] {
+  const ref = (v: any) => (v && typeof v === 'object' ? v.documentId ?? v.id : v);
+  if (Array.isArray(val)) return val.map(ref);
+  if (val && typeof val === 'object') {
+    if (val.set) return val.set.map(ref);
+    const gone = new Set((val.disconnect ?? []).map(ref));
+    return [...current, ...(val.connect ?? []).map(ref)].filter((r) => !gone.has(r));
+  }
+  return current;
+}
+
+/** Tag names in the order of the `tags` relation as written (or stored); refs not found are skipped. */
+async function tagNames(strapi: Core.Strapi, data: any, row: any): Promise<string[]> {
+  if (!data || !('tags' in data)) return (row?.tags ?? []).map((t: any) => t.name);
+  const refs = relationRefs(data.tags, (row?.tags ?? []).map((t: any) => t.documentId ?? t.id));
+  const found: any[] = [];
+  for (const r of refs) {
+    const k = typeof r === 'number' ? { id: r } : { documentId: r };
+    found.push(await strapi.db.query('api::tag.tag').findOne({ where: k, select: ['name'] }));
+  }
+  return found.filter(Boolean).map((t) => t.name);
+}
+
+async function onMotmaina(strapi: Core.Strapi, data: any, row: any): Promise<boolean> {
+  const refs = data && 'sites' in data ? relationRefs(data.sites, (row?.sites ?? []).map((s: any) => s.documentId)) : (row?.sites ?? []).map((s: any) => s.documentId);
+  for (const r of refs) {
+    const k = typeof r === 'number' ? { id: r } : { documentId: r };
+    if ((await strapi.db.query('api::site.site').findOne({ where: k, select: ['code'] }))?.code === 'motmaina') return true;
+  }
+  return false;
+}
 
 export function registerSeoFill(strapi: Core.Strapi) {
   const busy = new Set<string>(); // publish writes the draft through the Document Service: do not run again for that write
@@ -119,7 +174,8 @@ export function registerSeoFill(strapi: Core.Strapi) {
     // no row = an update that creates a new locale of the document: fill from the payload alone
     const pick = (f: string) => (data && f in data ? data[f] : row?.[f]);
     const base = data && 'seo' in data ? data.seo : seoForWrite(row?.seo);
-    const filled = fillSeo(base, { title: pick('title'), content: pick('content'), cover: pick('cover_image') });
+    const url = pageUrl(strapi.config.get('server.productionSiteUrl'), uid, params.locale ?? row?.locale ?? 'ar', pick('slug'), await onMotmaina(strapi, data, row));
+    const filled = fillSeo(base, { title: pick('title'), content: pick('content'), cover: pick('cover_image'), tags: await tagNames(strapi, data, row), url });
     if (JSON.stringify(filled) === JSON.stringify(base ?? {})) return next();
     if (action === 'publish') {
       busy.add(key);

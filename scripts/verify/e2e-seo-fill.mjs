@@ -1,211 +1,159 @@
-// cms F9 e2e: boots Strapi programmatically against a THROWAWAY MySQL and checks, through the Document Service, the SEO auto-fill on
-// blog AND news-item, plus that the Site SEO values survive the component rename migration (old Site shape is rebuilt in the DB before boot).
-// Run: ALLOW_THROWAWAY_DB=1 F9_DB_PASSWORD=... [F9_DB_HOST=127.0.0.1 F9_DB_PORT=3399 F9_DB_USER=root] npm run e2e:seo-fill
-// Orchestrator: creates its own database `f9v_e2e_*`, runs 2 child processes (phase seed, phase main), drops the database. No .env is read.
-import { spawn } from 'node:child_process';
+// cms F19 (LP-59) e2e: SEO defaults and derived Twitter fields on blog AND news-item, through the Document Service, plus the hidden Twitter inputs
+// in the content-manager layout of shared.seo. Local feedback batch mode (SKILLS.md): boots Strapi in-process against the shared local DB `cms_feedback_1`
+// (refuses any other DB name, never `cms`), creates its own test rows (tags, cover file, blogs, news) and deletes them again; before/after counts are printed.
+// Run (secrets come from the local-stack state file, never printed; PRODUCTION_SITE_URL defaults to https://motmaina.com here):
+//   (set -a; . ~/.herdr/local-stack/cms.env; set +a; npm run e2e:seo-fill)
 import { randomBytes } from 'node:crypto';
-import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { guard, connect, createDb, dropDb, dbName, recorder } from './throwaway-db.mjs';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const require = createRequire(import.meta.url);
-const CONF = 'plugin_content_manager_configuration_components::';
-const phase = process.argv.find((a) => a.startsWith('--phase='))?.slice(8);
-
-// ---------------------------------------------------------------- child phases (Strapi booted in-process)
-async function boot() {
-  process.chdir(ROOT);
-  const { compileStrapi, createStrapi } = require('@strapi/strapi');
-  const ctx = await compileStrapi({ appDir: ROOT, ignoreDiagnostics: true });
-  return createStrapi(ctx).load();
+const DB = 'cms_feedback_1';
+const BASE = 'https://motmaina.com';
+if (process.env.DATABASE_NAME !== DB) {
+  console.error(`refusing to run: DATABASE_NAME must be ${DB} (source the local-stack env: set -a; . ~/.herdr/local-stack/cms.env; set +a)`);
+  process.exit(2);
 }
+process.env.PRODUCTION_SITE_URL ||= BASE;
+process.env.PORT = '0';
 
-const SITE_SEEDS = [
-  { code: 'motmaina', name: 'Motmaina', ar: { meta_title: 'عنوان الموقع', meta_description: 'وصف الموقع الطويل', keywords: 'كلمة، أخرى' }, en: { meta_title: 'Site title', meta_description: 'Site description', keywords: 'one, two' } },
-  { code: 'dr_tariq', name: 'Dr Tariq', ar: { meta_title: 'دكتور طارق', meta_description: 'وصف', keywords: null } },
-];
-const readSites = async (strapi) =>
-  (await strapi.documents('api::site.site').findMany({ locale: '*', populate: { seo: true } }))
-    .map((s) => [s.code, s.locale, s.seo?.meta_title ?? null, s.seo?.meta_description ?? null, s.seo?.keywords ?? null].join('|'))
-    .sort();
-
-async function seedPhase() {
-  const strapi = await boot();
-  for (const s of SITE_SEEDS) {
-    // bootstrap (ensureSites) already created the Site documents: write the SEO values into them (create only if missing)
-    const docs = strapi.documents('api::site.site');
-    const doc = (await docs.findFirst({ filters: { code: s.code } })) ?? (await docs.create({ locale: 'ar', data: { code: s.code, name: s.name } }));
-    await docs.update({ documentId: doc.documentId, locale: 'ar', data: { seo: s.ar } });
-    if (s.en) await docs.update({ documentId: doc.documentId, locale: 'en', data: { seo: s.en } });
-  }
-  writeFileSync(process.env.F9_SNAPSHOT, JSON.stringify(await readSites(strapi)));
-  await strapi.destroy();
-  process.exit(0);
-}
-
-const out = (ok, name, detail = '') => console.log(`@@${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`);
-
-async function mainPhase() {
-  const strapi = await boot();
-  const db = strapi.db.connection;
-  const t = { check: (n, ok, d) => out(ok, n, d) };
-  try {
-    // ---- migration preserved the Site rows, through the Document Service, after the real boot (migration + schema sync)
-    const before = JSON.parse(readFileSync(process.env.F9_SNAPSHOT, 'utf8'));
-    const after = await readSites(strapi);
-    t.check('Site SEO (meta_title, meta_description, keywords, ar + en) readable through the Site Document Service after boot, identical to before', JSON.stringify(before) === JSON.stringify(after), `${after.length} Site rows`);
-    t.check('backup tables survived the schema sync', (await Promise.all(['bak_f9_components_shared_seos', 'bak_f9_sites_cmps', 'bak_f9_core_store_settings'].map((b) => db.schema.hasTable(b)))).every(Boolean));
-    t.check('new shared.seo table exists (blog/news) and Site SEO lives in components_shared_site_seos', (await db.schema.hasColumn('components_shared_seos', 'meta_robots')) && (await db.schema.hasTable('components_shared_site_seos')));
-
-    // ---- SEO fill
-    const file = await strapi.db.query('plugin::upload.file').create({ data: { name: 'cover.jpg', hash: 'cover_f9', ext: '.jpg', mime: 'image/jpeg', size: 1, url: '/uploads/cover_f9.jpg', provider: 'local' } });
-    const POP = { seo: { populate: { metaImage: true, twitterImage: true, openGraph: { populate: { ogImage: true } } } } };
-    const KIND = { blog: 'api::blog.blog', news: 'api::news-item.news-item' };
-    for (const [kind, uid] of Object.entries(KIND)) {
-      const docs = strapi.documents(uid);
-      const tag = (s) => `[${kind}] ${s}`;
-      let n = 0;
-      const mk = async (data, locale = 'ar') => docs.create({ locale, data: { site: 'motmaina', slug: `f9-${kind}-${randomBytes(4).toString('hex')}-${n++}`, ...data } });
-      const get = async (d, locale = 'ar', status = 'draft') => docs.findOne({ documentId: d.documentId, locale, status, populate: POP });
-      const idOf = (m) => (m && typeof m === 'object' ? m.id : m);
-
-      // 1 all fields from title, HTML content and cover
-      let d = await mk({ title: 'Hello title', content: '<p>Some <b>body</b>&nbsp;text &amp; more</p>', cover_image: file.id });
-      let s = (await get(d)).seo;
-      t.check(tag('empty seo filled from title, HTML content and cover'), s?.metaTitle === 'Hello title' && s.metaDescription === 'Some body text & more' && idOf(s.metaImage) === file.id &&
-        s.openGraph?.ogTitle === 'Hello title' && s.openGraph?.ogDescription === 'Some body text & more' && idOf(s.openGraph?.ogImage) === file.id &&
-        s.twitterTitle === 'Hello title' && s.twitterDescription === 'Some body text & more' && idOf(s.twitterImage) === file.id && s.twitterCard === 'summary_large_image', JSON.stringify({ t: s?.metaTitle, d: s?.metaDescription, card: s?.twitterCard }));
-
-      // 2 editor values preserved; twitter follows OG
-      d = await mk({ title: 'Article', content: '<p>Body text</p>', seo: { metaTitle: 'Editor title', openGraph: { ogTitle: 'Editor OG' } } });
-      s = (await get(d)).seo;
-      t.check(tag('editor values kept (metaTitle, ogTitle); others filled; twitterTitle follows OG'), s.metaTitle === 'Editor title' && s.openGraph.ogTitle === 'Editor OG' && s.twitterTitle === 'Editor OG' && s.metaDescription === 'Body text' && s.openGraph.ogDescription === 'Body text');
-
-      // 3 HTML stripping and entities
-      d = await mk({ title: 'Strip', content: '<style>p{color:red}</style><script>alert(1)</script><!-- c --><h2>Head</h2><p>A&nbsp;&amp;&nbsp;B &lt;i&gt; &#65;&#x42; &quot;q&quot;</p><ul><li>one</li><li>two</li></ul>مرحبا<br>بالعالم' });
-      s = (await get(d)).seo;
-      t.check(tag('HTML stripped, entities decoded, block tags separate words, script/style/comment dropped'), s.metaDescription === 'Head A & B <i> AB "q" one two مرحبا بالعالم', JSON.stringify(s.metaDescription));
-
-      // 3b long body cut at a word boundary within 160 / OG 200
-      const words = Array.from({ length: 80 }, (_, i) => `word${i}`).join(' ');
-      d = await mk({ title: 'Long', content: `<p>${words}</p>` });
-      s = (await get(d)).seo;
-      t.check(tag('long body: description <= 160, cut at a word boundary'), s.metaDescription.length <= 160 && s.metaDescription.length > 120 && words.startsWith(s.metaDescription) && words[s.metaDescription.length] === ' ', `len ${s.metaDescription.length}`);
-
-      // 4 Arabic title 90-112 chars
-      const ar = 'مطمئنة تطلق فرع استشارات جديد في المنطقة الشرقية لخدمة جميع المراجعين والمراجعات بأحدث الوسائل العلاجية المتوفرة اليوم';
-      const title = ar.slice(0, ar.lastIndexOf(' ', 112));
-      d = await mk({ title, content: '<p>نص</p>' });
-      s = (await get(d)).seo;
-      t.check(tag('Arabic title (90-112 chars) cut at a word boundary within 60 / OG 70'), title.length >= 90 && title.length <= 112 && s.metaTitle.length > 0 && s.metaTitle.length <= 60 &&
-        title.startsWith(s.metaTitle) && title[s.metaTitle.length] === ' ' && s.openGraph.ogTitle === s.metaTitle && s.twitterTitle === s.metaTitle, `title ${title.length} -> ${s.metaTitle.length}`);
-
-      // 5 empty content leaves descriptions empty
-      for (const content of ['', '<p>&nbsp;</p>', null]) {
-        d = await mk({ title: 'Empty body', content });
-        s = (await get(d)).seo;
-        t.check(tag(`empty content (${JSON.stringify(content)}): descriptions stay empty`), !s.metaDescription && !s.openGraph?.ogDescription && !s.twitterDescription && s.metaTitle === 'Empty body');
-      }
-
-      // 6 no cover: card summary, no images
-      d = await mk({ title: 'No cover', content: '<p>x</p>' });
-      s = (await get(d)).seo;
-      t.check(tag('no cover: twitterCard = summary and no images'), s.twitterCard === 'summary' && !s.metaImage && !s.twitterImage && !s.openGraph?.ogImage);
-
-      // 7 write that does not touch seo keeps it; 8 publish keeps values
-      d = await mk({ title: 'Keep me', content: '<p>Keep body</p>', cover_image: file.id });
-      const draft = (await get(d)).seo;
-      await docs.update({ documentId: d.documentId, locale: 'ar', data: { site: 'dr_tariq' } });
-      const afterWrite = (await get(d)).seo;
-      t.check(tag('write that does not touch seo works and leaves seo unchanged (same component row)'), afterWrite.id === draft.id && afterWrite.metaTitle === 'Keep me' && afterWrite.metaDescription === 'Keep body' && (await get(d)).site === 'dr_tariq');
-      await docs.publish({ documentId: d.documentId, locale: 'ar' });
-      const pub = (await get(d, 'ar', 'published')).seo;
-      t.check(tag('publish keeps the values (published copy equals draft)'), pub.metaTitle === 'Keep me' && pub.metaDescription === 'Keep body' && pub.openGraph.ogTitle === 'Keep me' && pub.twitterCard === 'summary_large_image' && idOf(pub.metaImage) === file.id);
-
-      // 7b editing the title later does not overwrite the editor/auto value, a cleared value is refilled
-      await docs.update({ documentId: d.documentId, locale: 'ar', data: { title: 'Changed title', seo: { id: draft.id, metaTitle: '' } } });
-      s = (await get(d)).seo;
-      t.check(tag('a cleared metaTitle is refilled from the new title on save'), s.metaTitle === 'Changed title');
-
-      // 9 new locale
-      const e = await mk({ title: 'Arabic title', content: '<p>ar body</p>' });
-      await docs.update({ documentId: e.documentId, locale: 'en', data: { title: 'English title', slug: `f9-${kind}-en-${randomBytes(3).toString('hex')}`, content: '<p>en <i>body</i></p>', site: 'motmaina' } });
-      const en = (await get(e, 'en')).seo;
-      const arS = (await get(e, 'ar')).seo;
-      t.check(tag('new locale (en) gets its own seo filled from the en payload; ar untouched'), en?.metaTitle === 'English title' && en.metaDescription === 'en body' && arS.metaTitle === 'Arabic title' && arS.metaDescription === 'ar body');
-    }
-  } catch (e) {
-    out(false, 'e2e ran without an exception', e.stack || e.message);
-  }
-  await strapi.destroy();
-  process.exit(0);
-}
-
-if (phase === 'seed') await seedPhase();
-if (phase === 'main') await mainPhase();
-
-// ---------------------------------------------------------------- orchestrator
-const c = guard();
-const t = recorder();
-const name = dbName('e2e');
-const tmp = mkdtempSync(join(tmpdir(), 'f9e2e-'));
-const secret = () => randomBytes(16).toString('hex');
-const env = {
-  ...process.env,
-  NODE_ENV: 'development', HOST: '127.0.0.1', STRAPI_TELEMETRY_DISABLED: 'true', STRAPI_DISABLE_UPDATE_NOTIFICATION: 'true',
-  DATABASE_HOST: c.host, DATABASE_PORT: String(c.port), DATABASE_NAME: name, DATABASE_USERNAME: c.user, DATABASE_PASSWORD: c.password,
-  APP_KEYS: [secret(), secret(), secret(), secret()].join(','), API_TOKEN_SALT: secret(), ADMIN_JWT_SECRET: secret(), TRANSFER_TOKEN_SALT: secret(), ENCRYPTION_KEY: secret(), JWT_SECRET: secret(),
-  F9_SNAPSHOT: join(tmp, 'sites.json'),
+const results = [];
+const check = (name, ok, detail = '') => {
+  results.push(!!ok);
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail && !ok ? `  (${detail})` : ''}`);
 };
-delete env.F9_DB_PASSWORD; // the child gets the password only as DATABASE_PASSWORD
+const idOf = (m) => (m && typeof m === 'object' ? m.id : m);
+const KIND = { blog: ['api::blog.blog', 'blogs'], news: ['api::news-item.news-item', 'news'] };
+const TW = ['twitterCard', 'twitterTitle', 'twitterDescription', 'twitterImage'];
 
-const child = (ph) =>
-  new Promise((resolve) => {
-    const p = spawn(process.execPath, [fileURLToPath(import.meta.url), `--phase=${ph}`], { cwd: ROOT, env });
-    let buf = '';
-    const lines = [];
-    p.stdout.on('data', (d) => (buf += d));
-    p.stderr.on('data', (d) => (buf += d));
-    p.on('close', (code) => {
-      for (const l of buf.split('\n')) if (l.startsWith('@@')) lines.push(l.slice(2));
-      resolve({ code, lines, log: buf.split('\n').filter((l) => !l.startsWith('@@')).join('\n') });
-    });
-  });
-
-await createDb(c, name);
-const k = connect(c, name);
+process.chdir(ROOT);
+const { compileStrapi, createStrapi } = require('@strapi/strapi');
+const strapi = await createStrapi(await compileStrapi({ appDir: ROOT, ignoreDiagnostics: true })).load();
+const created = []; // [uid, documentId]
+const tagIds = [];
+let file = null;
+const counts = async () => Object.fromEntries(await Promise.all(Object.entries(KIND).map(async ([k, [uid]]) => [k, await strapi.documents(uid).count({ locale: '*' })])));
+let before = {};
 try {
-  const seed = await child('seed');
-  t.check('phase 1: new code boots on an empty DB and the Site SEO is seeded (3 rows with values: motmaina ar+en, dr_tariq ar)', seed.code === 0 && seed.code === 0 && JSON.parse(readFileSync(env.F9_SNAPSHOT, 'utf8')).filter((r) => r.split('|')[2]).length === 3, seed.code ? seed.log.slice(-600) : readFileSync(env.F9_SNAPSHOT, 'utf8'));
-  if (seed.code !== 0) throw new Error('seed failed');
+  before = await counts();
+  console.log('baseline counts', JSON.stringify(before));
+  const sitesDoc = strapi.documents('api::site.site');
+  const mtm = (await sitesDoc.findFirst({ filters: { code: 'motmaina' }, locale: 'ar' })).documentId;
+  const drt = (await sitesDoc.findFirst({ filters: { code: 'dr_tariq' }, locale: 'ar' })).documentId;
+  const run = randomBytes(3).toString('hex');
+  const tagDocs = strapi.documents('api::tag.tag');
+  const tags = [];
+  for (const n of ['zz-f19-b', 'zz-f19-a', 'zz-f19-c']) tags.push(await tagDocs.create({ data: { name: `${n}-${run}` } })); // not alphabetical: relation order must win
+  file = await strapi.db.query('plugin::upload.file').create({ data: { name: 'cover.jpg', hash: `cover_f19_${run}`, ext: '.jpg', mime: 'image/jpeg', size: 1, url: `/uploads/cover_f19_${run}.jpg`, provider: 'local' } });
+  const POP = { seo: { populate: { metaImage: true, twitterImage: true, openGraph: { populate: { ogImage: true } } } }, tags: true };
 
-  // rebuild the OLD Site shape: component table `components_shared_seos` (meta_title, meta_description, keywords) linked as `shared.seo`
-  const nSite = Number((await k('components_shared_site_seos').count({ c: '*' }))[0].c);
-  for (const tb of ['components_shared_seos_cmps', 'components_shared_seos', 'components_shared_open_graphs']) await k.raw('DROP TABLE IF EXISTS ??', [tb]);
-  await k.raw('RENAME TABLE components_shared_site_seos TO components_shared_seos');
-  await k('sites_cmps').where({ component_type: 'shared.site-seo' }).update({ component_type: 'shared.seo' });
-  await k('strapi_core_store_settings').where({ key: CONF + 'shared.site-seo' }).update({ key: CONF + 'shared.seo' });
-  // phase 1 already ran (and recorded) the migration as a no-op on the empty DB; a real old database has never run it
-  await k('strapi_migrations').where('name', 'like', '%site-seo-component-rename%').delete();
-  console.log(`BEFORE migration (old shape rebuilt): components_shared_seos=${nSite} Site SEO rows, links shared.seo=${Number((await k('sites_cmps').where({ component_type: 'shared.seo' }).count({ c: '*' }))[0].c)}`);
+  // ---- hidden Twitter inputs in the content-manager layout of shared.seo
+  const conf = await strapi.plugin('content-manager').service('components').findConfiguration(strapi.components['shared.seo']);
+  check('content-manager layout: the four Twitter inputs are hidden, meta/OG/keywords inputs stay visible',
+    TW.every((f) => conf.metadatas[f]?.edit?.visible === false) && ['metaTitle', 'metaDescription', 'keywords', 'canonicalURL'].every((f) => conf.metadatas[f]?.edit?.visible !== false),
+    JSON.stringify(TW.map((f) => conf.metadatas[f]?.edit?.visible)));
+  check('PRODUCTION_SITE_URL is read from server config', strapi.config.get('server.productionSiteUrl') === process.env.PRODUCTION_SITE_URL);
+  const base = String(strapi.config.get('server.productionSiteUrl')).replace(/\/+$/, '');
 
-  const main = await child('main'); // boot runs the migration, then the schema sync, then the cases
-  for (const l of main.lines) t.check(l.replace(/^(PASS|FAIL)\s+/, ''), l.startsWith('PASS'));
-  t.check('phase 2: Strapi booted on the old-shape DB and the run finished', main.code === 0 && main.lines.length > 0, main.code ? main.log.slice(-800) : '');
-  if (/\b(error|ERROR)\b/.test(main.log.replace(/e2e ran without an exception/g, ''))) {
-    console.log('--- boot log contains error lines:\n' + main.log.split('\n').filter((l) => /error/i.test(l)).slice(0, 10).join('\n'));
-    t.check('boot log has no error lines', false);
-  } else t.check('boot log has no error lines', true);
-  console.log(`AFTER migration: bak_f9_* tables=${(await k.raw("SHOW TABLES LIKE 'bak_f9_%'"))[0].length}, components_shared_site_seos=${Number((await k('components_shared_site_seos').count({ c: '*' }))[0].c)} rows`);
+  for (const [kind, [uid, route]] of Object.entries(KIND)) {
+    const docs = strapi.documents(uid);
+    const tag = (s) => `[${kind}] ${s}`;
+    let n = 0;
+    const slugOf = (x) => `zz-f19-${kind}-${run}-${x ?? n++}`;
+    const mk = async (data, locale = 'ar') => {
+      const d = await docs.create({ locale, data: { slug: slugOf(), sites: [mtm], ...data } });
+      created.push([uid, d.documentId]);
+      return d;
+    };
+    const get = async (d, locale = 'ar', status = 'draft') => docs.findOne({ documentId: d.documentId, locale, status, populate: POP });
+    const twitterOk = (s) => s.twitterCard === 'summary_large_image' && s.twitterTitle === s.metaTitle && s.twitterDescription === s.metaDescription && idOf(s.twitterImage) === idOf(s.metaImage);
+
+    // 1 empty SEO: everything defaulted
+    const slug = `zz-f19-${kind}-${run}-مطمئنة تطلق`;
+    let d = await mk({ title: 'Hello title', slug, content: '<p>Some <b>body</b>&nbsp;text &amp; more</p>', cover_image: file.id, tags: tags.map((x) => x.documentId) });
+    let s = (await get(d)).seo;
+    const url = `${base}/ar/${route}/${encodeURIComponent(slug)}`;
+    check(tag('empty seo: title, HTML description, cover, ogTitle/ogDescription/ogImage filled'), s?.metaTitle === 'Hello title' && s.metaDescription === 'Some body text & more' && idOf(s.metaImage) === file.id &&
+      s.openGraph?.ogTitle === 'Hello title' && s.openGraph?.ogDescription === 'Some body text & more' && idOf(s.openGraph?.ogImage) === file.id, JSON.stringify(s));
+    check(tag('keywords = tag names in relation order'), s.keywords === tags.map((x) => x.name).join(', '), s.keywords);
+    check(tag('ogType = article'), s.openGraph?.ogType === 'article', s.openGraph?.ogType);
+    check(tag(`canonicalURL and ogUrl = ${base}/ar/${route}/{encoded slug} (motmaina entry)`), s.canonicalURL === url && s.openGraph?.ogUrl === url, `${s.canonicalURL} | ${s.openGraph?.ogUrl}`);
+    check(tag('twitter: card summary_large_image; title, description, image follow the meta values'), twitterOk(s), JSON.stringify([s.twitterCard, s.twitterTitle, idOf(s.twitterImage)]));
+
+    // 2 later meta edit: Twitter follows (also an image change)
+    await docs.update({ documentId: d.documentId, locale: 'ar', data: { seo: { id: s.id, metaTitle: 'Edited meta title', metaDescription: 'Edited meta description' } } });
+    s = (await get(d)).seo;
+    check(tag('later meta edit: twitterTitle and twitterDescription follow the new values'), s.metaTitle === 'Edited meta title' && twitterOk(s), JSON.stringify([s.metaTitle, s.twitterTitle, s.twitterDescription]));
+    d.slug = slug;
+
+    // 3 editor-set values untouched, Twitter still derived, empty ones filled
+    d = await mk({ title: 'Article', content: '<p>Body text</p>', tags: [tags[0].documentId], seo: { metaTitle: 'Editor title', keywords: 'my, own', canonicalURL: 'https://example.org/c', openGraph: { ogTitle: 'Editor OG', ogType: 'website' }, twitterTitle: 'Editor twitter' } });
+    s = (await get(d)).seo;
+    check(tag('editor-set metaTitle, keywords, canonicalURL, ogTitle, ogType untouched; empty ogUrl/description filled'), s.metaTitle === 'Editor title' && s.keywords === 'my, own' && s.canonicalURL === 'https://example.org/c' &&
+      s.openGraph.ogTitle === 'Editor OG' && s.openGraph.ogType === 'website' && s.openGraph.ogUrl?.startsWith(`${base}/ar/${route}/`) && s.metaDescription === 'Body text' && s.openGraph.ogDescription === 'Body text', JSON.stringify(s));
+    check(tag('twitter values are derived even when an editor typed one (title follows metaTitle, not OG or the typed value); no cover -> still summary_large_image, no image'),
+      s.twitterCard === 'summary_large_image' && s.twitterTitle === 'Editor title' && s.twitterDescription === 'Body text' && !s.twitterImage && !s.metaImage);
+
+    // 4 dr_tariq-only entry: no motmaina.com URL
+    d = await mk({ title: 'Dr only', content: '<p>x</p>', sites: [drt] });
+    s = (await get(d)).seo;
+    check(tag('dr_tariq-only entry: canonicalURL and ogUrl stay empty'), !s.canonicalURL && !s.openGraph?.ogUrl && s.openGraph?.ogType === 'article', JSON.stringify([s.canonicalURL, s.openGraph?.ogUrl]));
+
+    // 5 no tags: keywords empty
+    d = await mk({ title: 'No tags', content: '<p>x</p>' });
+    s = (await get(d)).seo;
+    check(tag('no tags: keywords stay empty'), !s.keywords);
+
+    // 6 tag change refills empty keywords; keywords already set are kept
+    await docs.update({ documentId: d.documentId, locale: 'ar', data: { tags: [tags[1].documentId, tags[2].documentId] } });
+    s = (await get(d)).seo;
+    check(tag('adding tags later fills the empty keywords (relation order)'), s.keywords === `${tags[1].name}, ${tags[2].name}`, s.keywords);
+    await docs.update({ documentId: d.documentId, locale: 'ar', data: { tags: [tags[0].documentId] } });
+    check(tag('keywords already set are not replaced when tags change'), (await get(d)).seo.keywords === `${tags[1].name}, ${tags[2].name}`);
+
+    // 7 locale in the URL
+    const e = await mk({ title: 'Arabic title', content: '<p>ar body</p>' });
+    const enSlug = slugOf('en');
+    await docs.update({ documentId: e.documentId, locale: 'en', data: { title: 'English title', slug: enSlug, content: '<p>en <i>body</i></p>', sites: [mtm] } });
+    const en = (await get(e, 'en')).seo;
+    check(tag('new locale (en): own seo, URL with /en/'), en?.metaTitle === 'English title' && en.canonicalURL === `${base}/en/${route}/${enSlug}` && en.openGraph?.ogUrl === en.canonicalURL && twitterOk(en), JSON.stringify([en?.canonicalURL]));
+
+    // 8 publish keeps the values
+    await docs.publish({ documentId: e.documentId, locale: 'ar' });
+    const pub = (await get(e, 'ar', 'published')).seo;
+    check(tag('publish keeps the values (published copy has defaults and derived Twitter)'), pub.metaTitle === 'Arabic title' && pub.openGraph.ogType === 'article' && !!pub.canonicalURL && twitterOk(pub));
+
+    // 8b cms F19 follow-up: a long Arabic slug percent-encodes to more than 255 chars (schema limit of canonicalURL/ogUrl): the write must still succeed, URLs stay empty
+    d = await mk({ title: 'Long slug', content: '<p>x</p>', slug: `zz-f19-${kind}-${run}-${'م'.repeat(45)}` });
+    s = (await get(d)).seo;
+    check(tag('long Arabic slug (> 255 chars encoded): write succeeds, canonicalURL and ogUrl stay empty, defaults filled'), s?.metaTitle === 'Long slug' && !s.canonicalURL && !s.openGraph?.ogUrl, JSON.stringify([s?.canonicalURL]));
+
+    // 9 stripping and cutting (unchanged F9 behaviour)
+    d = await mk({ title: 'Strip', content: '<style>p{color:red}</style><script>alert(1)</script><!-- c --><h2>Head</h2><p>A&nbsp;&amp;&nbsp;B &lt;i&gt; &#65;&#x42; &quot;q&quot;</p><ul><li>one</li><li>two</li></ul>مرحبا<br>بالعالم' });
+    check(tag('HTML stripped, entities decoded'), (await get(d)).seo.metaDescription === 'Head A & B <i> AB "q" one two مرحبا بالعالم');
+    const words = Array.from({ length: 80 }, (_, i) => `word${i}`).join(' ');
+    d = await mk({ title: 'Long', content: `<p>${words}</p>` });
+    s = (await get(d)).seo;
+    check(tag('long body: description <= 160 cut at a word boundary'), s.metaDescription.length <= 160 && s.metaDescription.length > 120 && words.startsWith(s.metaDescription) && words[s.metaDescription.length] === ' ');
+    for (const content of ['', '<p>&nbsp;</p>', null]) {
+      d = await mk({ title: 'Empty body', content });
+      s = (await get(d)).seo;
+      check(tag(`empty content (${JSON.stringify(content)}): descriptions stay empty`), !s.metaDescription && !s.openGraph?.ogDescription && !s.twitterDescription && s.metaTitle === 'Empty body');
+    }
+  }
 } catch (e) {
-  t.check('orchestrator ran without an exception', false, e.message);
+  check('e2e ran without an exception', false, e.stack?.split('\n').slice(0, 4).join(' | '));
 } finally {
-  await k.destroy();
-  await dropDb(c, name);
-  rmSync(tmp, { recursive: true, force: true });
+  // self-cleaning through the Document Service (test rows only, found by documentId)
+  for (const [uid, documentId] of created) await strapi.documents(uid).delete({ documentId, locale: '*' }).catch((e) => console.log('cleanup failed', uid, e.message));
+  for (const t of await strapi.db.query('api::tag.tag').findMany({ where: { name: { $startsWith: 'zz-f19-' } } })) await strapi.documents('api::tag.tag').delete({ documentId: t.documentId });
+  if (file) await strapi.db.query('plugin::upload.file').delete({ where: { id: file.id } });
+  const after = await counts();
+  console.log('counts before', JSON.stringify(before), 'after', JSON.stringify(after));
+  check('cleanup: blog and news counts equal the baseline', JSON.stringify(before) === JSON.stringify(after));
+  await strapi.destroy();
 }
-process.exit(t.summary('e2e-seo-fill') ? 1 : 0);
+const failed = results.filter((r) => !r).length;
+console.log(`e2e-seo-fill: ${results.length - failed}/${results.length} passed`);
+process.exit(failed ? 1 : 0);

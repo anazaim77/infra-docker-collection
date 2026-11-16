@@ -54,6 +54,7 @@ const HIDDEN_FIELDS: Record<string, string[]> = {
 // Same for component fields (components have their own content-manager configuration).
 const HIDDEN_COMPONENT_FIELDS: Record<string, string[]> = {
   'shared.section': ['legacy_id'], // = custome_pages.id; backend maps section.legacy_id ?? section.id
+  'shared.seo': ['twitterCard', 'twitterTitle', 'twitterDescription', 'twitterImage'], // derived from the meta values on every write (cms F19, LP-59)
 };
 
 async function hideLegacyFields(strapi: Core.Strapi) {
