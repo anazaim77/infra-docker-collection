@@ -5,6 +5,7 @@ import {
   defaultHtmlPreset,
   setPluginConfig,
 } from '@_sh/strapi-plugin-ckeditor';
+import { ar } from './ar';
 import SiteFilter from './site-filter';
 import Logo from './extensions/motmaina-logo.png';
 
@@ -145,6 +146,7 @@ export default {
     menu: { logo: Logo },
     head: { favicon: Logo },
     translations: {
+      ar,
       en: {
         'Auth.form.welcome.title': 'Welcome to Motmaina CMS!',
         'Auth.form.welcome.subtitle': 'Log in to your Motmaina CMS account',
@@ -167,14 +169,19 @@ export default {
     // Doc fonts: Source Sans 3 body, Bricolage Grotesque headings. The design system hard-codes the body font (no theme
     // key), so override it with CSS; `html body` outranks its `body` rule, which styled-components injects later.
     // Google Fonts passes the default CSP (style-src/font-src allow https:).
-    // ponytail: neither font has Arabic glyphs; ar text falls back to the system font.
+    // Arabic uses Ping AR+LT, the console admin face (public/fonts, same files as console/public/fonts). The
+    // lang rule outranks the English ones, including buttons and headings.
     const fonts = document.createElement('link');
     fonts.rel = 'stylesheet';
     fonts.href = 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Source+Sans+3:wght@400;600;700&display=swap';
     const css = document.createElement('style');
     css.textContent =
+      "@font-face{font-family:'Ping AR+LT';src:url('/fonts/ping-arlt-regular.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}" +
+      "@font-face{font-family:'Ping AR+LT';src:url('/fonts/ping-arlt-medium.woff2') format('woff2');font-weight:500;font-style:normal;font-display:swap}" +
+      "@font-face{font-family:'Ping AR+LT';src:url('/fonts/ping-arlt-bold.woff2') format('woff2');font-weight:700;font-style:normal;font-display:swap}" +
       "html body, html body :is(button, input, textarea, select) { font-family: 'Source Sans 3', 'Segoe UI', system-ui, sans-serif; }" +
-      "html body :is(h1, h2) { font-family: 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif; }";
+      "html body :is(h1, h2) { font-family: 'Bricolage Grotesque', 'Segoe UI', system-ui, sans-serif; }" +
+      "html[lang|='ar'] body, html[lang|='ar'] body :is(button, input, textarea, select, h1, h2) { font-family: 'Ping AR+LT', 'Segoe UI', system-ui, sans-serif; }";
     document.head.append(fonts, css);
   },
 };

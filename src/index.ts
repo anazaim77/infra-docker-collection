@@ -14,15 +14,17 @@ import { registerSeoFill } from './utils/seo-fill';
 import { closePublicRole, dropDefaultTokens, ensureRoles } from './utils/roles';
 
 const LOCALES = [
-  { code: 'ar', name: 'Arabic (ar)' },
-  { code: 'en', name: 'English (en)' },
+  { code: 'ar', name: 'العربية' },
+  { code: 'en', name: 'English' },
 ];
 
-// Locales live in the DB: make sure ar (default) and en exist. Idempotent.
+// Locales live in the DB: make sure ar (default) and en exist, and keep the display name. Idempotent.
 async function ensureLocales(strapi: Core.Strapi) {
   const svc = strapi.plugin('i18n').service('locales');
   for (const l of LOCALES) {
-    if (!(await svc.findByCode(l.code))) await svc.create(l);
+    const current = await svc.findByCode(l.code);
+    if (!current) await svc.create(l);
+    else if (current.name !== l.name) await svc.update({ id: current.id }, { name: l.name }); // via the service: keeps audit event + metrics
   }
   const def = await svc.getDefaultLocale();
   if (def !== 'ar') await svc.setDefaultLocale({ code: 'ar' });

@@ -51,6 +51,12 @@ const config = ({ env }: Core.Config.Shared.ConfigParams): Core.Config.Plugin =>
     // SEO fields on Blog and News (cms F9, LP-47): community plugin, adds the SEO panel to the edit view. It hard-codes the component
     // uid `shared.seo` (project copy in src/components/shared; Site uses `shared.site-seo`). Filling is done by src/utils/seo-fill.ts.
     seo: { enabled: true },
+    // Arabic admin face: same files as the console (html[lang|="ar"] in resources/css/filament/admin/theme.css).
+    // Faces are loaded in src/admin/app.tsx; this only names the stack the plugin applies on an RTL interface.
+    rtl: {
+      enabled: true,
+      config: { fontFamily: '"Ping AR+LT", "Segoe UI", system-ui, sans-serif' },
+    },
     // Error reporting (server-side only). Empty SENTRY_DSN = plugin stays off (it logs one info line).
     sentry: {
       enabled: true,

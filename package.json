@@ -35,6 +35,7 @@
     "react-dom": "^18.0.0",
     "react-router-dom": "^6.30.3",
     "strapi-plugin-audit-logs": "2.1.4",
+    "strapi-plugin-rtl": "^1.0.1",
     "styled-components": "^6.0.0"
   },
   "devDependencies": {

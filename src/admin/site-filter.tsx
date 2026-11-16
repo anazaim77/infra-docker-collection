@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useIntl } from 'react-intl';
 import { MultiSelect, MultiSelectOption } from '@strapi/design-system';
 import { useFetchClient, useQueryParams } from '@strapi/strapi/admin';
 import { useParams } from 'react-router-dom';
@@ -12,6 +13,7 @@ import { sitesFromQuery, withSites } from './site-filter-query';
 // @strapi/strapi/admin (only by the content-manager internals), so the model uid comes from the route param `slug`.
 
 const SiteFilter = () => {
+  const { formatMessage } = useIntl();
   const { slug = '' } = useParams();
   const { get } = useFetchClient();
   const [{ query }, setQuery] = useQueryParams<Record<string, any>>();
@@ -36,8 +38,8 @@ const SiteFilter = () => {
   return (
     <MultiSelect
       size="S"
-      aria-label="Filter by site"
-      placeholder="Sites"
+      aria-label={formatMessage({ id: 'motmaina.siteFilter', defaultMessage: 'Filter by site' })}
+      placeholder={formatMessage({ id: 'motmaina.sites', defaultMessage: 'Sites' })}
       value={current}
       onChange={(v: string[]) => {
         const next = withSites(query, v);
