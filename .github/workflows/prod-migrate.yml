@@ -1,0 +1,102 @@
+name: Migrate Legacy Content to CMS Production
+
+# Runs scripts/import/run.mjs inside the running production container (motmaina-cms-prod).
+# Deploy production first: the script ships in the image. Re-running only updates (idempotent).
+# Writes to the PRODUCTION DB and bucket: type "production" in `confirm`.
+# Manual, from a release tag on master only (branches are rejected by the gate job).
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "production" to confirm the target'
+        type: string
+        required: true
+      sites:
+        description: Which legacy site to import
+        type: choice
+        options: [both, motmaina, dr_tariq]
+        default: both
+      only:
+        description: "Importer names, comma separated (empty = all), e.g. site,blog-category,blog"
+        type: string
+        default: ""
+      limit:
+        description: "Mini migration: first N rows per main table and site (empty = full import), e.g. 3"
+        type: string
+        default: ""
+
+concurrency:
+  group: cms-production-migrate
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: Check production tag
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      # Same gate as prod-deployment.yml: a workflow edited on a branch must never reach the production runner or its secrets.
+      - name: Require an existing release tag on master
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
+            echo "::error::Run this workflow from an existing git tag (Use workflow from -> Tags). '${TAG}' is a branch."
+            exit 1
+          fi
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]; then
+            echo "::error::'${TAG}' is not vMAJOR.MINOR.PATCH or -rc.N."
+            exit 1
+          fi
+          status="$(gh api "repos/${GITHUB_REPOSITORY}/compare/master...${GITHUB_SHA}" --jq .status)"
+          if [ "$status" != "identical" ] && [ "$status" != "behind" ]; then
+            echo "::error::Tag '${TAG}' is not on master (compare status: ${status})."
+            exit 1
+          fi
+          echo "Production tag ${TAG} accepted."
+
+  migrate:
+    needs: gate
+    timeout-minutes: 360
+    runs-on: [self-hosted, drtariq-runner-v2]
+    environment: production
+    steps:
+      - name: Run import in the production container
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          SITES: ${{ inputs.sites }}
+          ONLY: ${{ inputs.only }}
+          LIMIT: ${{ inputs.limit }}
+          LEGACY_MTM_DATABASE_URL: ${{ secrets.LEGACY_MTM_DATABASE_URL }}
+          LEGACY_DRT_DATABASE_URL: ${{ secrets.LEGACY_DRT_DATABASE_URL }}
+          LEGACY_MTM_FILES_BASE_URL: ${{ vars.LEGACY_MTM_FILES_BASE_URL }}
+          LEGACY_DRT_FILES_BASE_URL: ${{ vars.LEGACY_DRT_FILES_BASE_URL }}
+        run: |
+          set -euo pipefail
+          [ "$CONFIRM" = "production" ] || { echo "::error::confirm must be exactly: production"; exit 1; }
+          docker ps --format '{{.Names}}' | grep -qx motmaina-cms-prod || { echo "::error::motmaina-cms-prod is not running, deploy first"; exit 1; }
+          docker exec motmaina-cms-prod test -f scripts/import/run.mjs || { echo "::error::scripts/import is not in the image"; exit 1; }
+          args=(--allow-remote) # the target is the production DB by design (DATABASE_SSL may be on)
+          case "$SITES" in
+            motmaina|dr_tariq) args+=(--site "$SITES") ;;
+            both) ;;
+            *) echo "::error::invalid sites"; exit 1 ;;
+          esac
+          if [ -n "$ONLY" ]; then
+            [[ "$ONLY" =~ ^[a-z0-9,-]+$ ]] || { echo "::error::invalid only list"; exit 1; }
+            args+=(--only "$ONLY")
+          fi
+          if [ -n "$LIMIT" ]; then
+            [[ "$LIMIT" =~ ^[1-9][0-9]*$ ]] || { echo "::error::limit must be a positive integer"; exit 1; }
+            args+=(--limit "$LIMIT")
+          fi
+          [ -n "$LEGACY_MTM_DATABASE_URL$LEGACY_DRT_DATABASE_URL" ] || { echo "::error::Set LEGACY_MTM_DATABASE_URL / LEGACY_DRT_DATABASE_URL"; exit 1; }
+          # Legacy values go in by name from this step's env, never on the command line. The runner prints the report.
+          docker exec \
+            -e LEGACY_MTM_DATABASE_URL -e LEGACY_DRT_DATABASE_URL \
+            -e LEGACY_MTM_FILES_BASE_URL -e LEGACY_DRT_FILES_BASE_URL \
+            -w /app motmaina-cms-prod node scripts/import/run.mjs "${args[@]}"

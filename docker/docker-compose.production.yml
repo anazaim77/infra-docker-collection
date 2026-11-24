@@ -1,0 +1,22 @@
+services:
+  cms:
+    image: ${CMS_IMAGE:?CMS_IMAGE is required (pinned digest set by prod-deployment.yml)}
+    container_name: motmaina-cms-prod
+    ports:
+      - '127.0.0.1:${CMS_HOST_PORT:-1337}:1337' # nginx proxies to this; localhost only
+    env_file:
+      - ../.env
+    restart: unless-stopped
+    # No volumes: uploads go to OSS (UPLOAD_S3_*), DB is external.
+    cpus: ${CMS_CPUS:-1.00}
+    mem_limit: ${CMS_MEM_LIMIT:-1g}
+    mem_reservation: 512m
+    logging:
+      driver: 'json-file'
+      options:
+        max-size: '10m'
+        max-file: '5'
+        compress: 'true'
+    labels:
+      - 'service=motmaina-cms'
+      - 'environment=production'

@@ -1,0 +1,278 @@
+name: Deploy CMS Production
+
+# Manual only. Run workflow and pick an existing tag under "Use workflow from" (vMAJOR.MINOR.PATCH, optional -rc.N).
+# The tagged commit must be on master. Branches are rejected.
+# Rollback = run this workflow again from an older tag.
+on:
+  workflow_dispatch:
+    inputs:
+      create_admin:
+        description: Create the first admin from STRAPI_ADMIN_EMAIL / STRAPI_ADMIN_PASSWORD (skipped if an admin exists)
+        type: boolean
+        default: false
+
+concurrency:
+  group: cms-production
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: Check production tag
+    timeout-minutes: 2
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require an existing release tag on master
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
+            echo "::error::Run this workflow from an existing git tag (Use workflow from -> Tags). '${TAG}' is a branch."
+            exit 1
+          fi
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]]; then
+            echo "::error::'${TAG}' is not vMAJOR.MINOR.PATCH or -rc.N."
+            exit 1
+          fi
+          # identical/behind = tag commit is reachable from master.
+          status="$(gh api "repos/${GITHUB_REPOSITORY}/compare/master...${GITHUB_SHA}" --jq .status)"
+          if [ "$status" != "identical" ] && [ "$status" != "behind" ]; then
+            echo "::error::Tag '${TAG}' is not on master (compare status: ${status})."
+            exit 1
+          fi
+          echo "Production tag ${TAG} accepted."
+
+  build-and-push:
+    timeout-minutes: 30
+    needs: gate
+    permissions:
+      contents: read
+      packages: write
+    runs-on: ubuntu-latest
+    environment: production
+    outputs:
+      image: ${{ steps.set-output.outputs.image }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+        with:
+          driver: docker-container
+
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Own package (cms-prod): the staging workflow prunes package `cms` to its latest 2 versions and must never touch prod images.
+      # No app secrets in build-args/ENV: the image is config-free, .env is rendered at deploy time.
+      - name: Build and push cms image
+        id: build
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          file: Dockerfile
+          platforms: linux/amd64
+          push: true
+          provenance: false
+          sbom: false
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/cms-prod:${{ github.ref_name }}
+            ghcr.io/${{ github.repository_owner }}/cms-prod:prod-${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max,ignore-error=true
+
+      - name: Set output image
+        id: set-output
+        run: |
+          DIGEST="${{ steps.build.outputs.digest }}"
+          if [ -z "$DIGEST" ]; then
+            echo "::error::Build did not produce a digest, cannot pin image"
+            exit 1
+          fi
+          IMAGE_WITH_DIGEST="ghcr.io/${{ github.repository_owner }}/cms-prod@${DIGEST}"
+          echo "image=${IMAGE_WITH_DIGEST}" >> "$GITHUB_OUTPUT"
+          echo "Pinned image: ${IMAGE_WITH_DIGEST}"
+
+  deploy:
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: read
+    runs-on: [self-hosted, drtariq-runner-v2]
+    needs: build-and-push
+    environment: production
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull cms image
+        run: |
+          CMS_IMAGE="${{ needs.build-and-push.outputs.image }}"
+          echo "Pulling $CMS_IMAGE"
+          docker pull "$CMS_IMAGE"
+
+      - name: Prepare .env file for container
+        env:
+          APP_KEYS: ${{ secrets.APP_KEYS }}
+          API_TOKEN_SALT: ${{ secrets.API_TOKEN_SALT }}
+          ADMIN_JWT_SECRET: ${{ secrets.ADMIN_JWT_SECRET }}
+          TRANSFER_TOKEN_SALT: ${{ secrets.TRANSFER_TOKEN_SALT }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          ENCRYPTION_KEY: ${{ secrets.ENCRYPTION_KEY }}
+          DATABASE_HOST: ${{ secrets.DATABASE_HOST }}
+          DATABASE_PORT: ${{ secrets.DATABASE_PORT || '3306' }}
+          DATABASE_NAME: ${{ secrets.DATABASE_NAME }}
+          DATABASE_USERNAME: ${{ secrets.DATABASE_USERNAME }}
+          DATABASE_PASSWORD: ${{ secrets.DATABASE_PASSWORD }}
+          DATABASE_SSL: ${{ vars.DATABASE_SSL || 'false' }}
+          DATABASE_POOL_MIN: ${{ vars.DATABASE_POOL_MIN || '2' }}
+          DATABASE_POOL_MAX: ${{ vars.DATABASE_POOL_MAX || '10' }}
+          UPLOAD_S3_BUCKET: ${{ secrets.UPLOAD_S3_BUCKET }}
+          UPLOAD_S3_ACCESS_KEY_ID: ${{ secrets.UPLOAD_S3_ACCESS_KEY_ID }}
+          UPLOAD_S3_SECRET_ACCESS_KEY: ${{ secrets.UPLOAD_S3_SECRET_ACCESS_KEY }}
+          UPLOAD_S3_ENDPOINT: ${{ vars.UPLOAD_S3_ENDPOINT }}
+          UPLOAD_S3_REGION: ${{ vars.UPLOAD_S3_REGION }}
+          UPLOAD_S3_FORCE_PATH_STYLE: ${{ vars.UPLOAD_S3_FORCE_PATH_STYLE || 'false' }}
+          UPLOAD_CDN_URL: ${{ vars.UPLOAD_CDN_URL }}
+          UPLOAD_ROOT_PATH: ${{ vars.UPLOAD_ROOT_PATH || 'cms' }}
+          SMTP_HOST: ${{ vars.SMTP_HOST }}
+          SMTP_PORT: ${{ vars.SMTP_PORT || '587' }}
+          SMTP_SECURE: ${{ vars.SMTP_SECURE || 'false' }}
+          SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SMTP_FROM: ${{ vars.SMTP_FROM }}
+          SMTP_REPLY_TO: ${{ vars.SMTP_REPLY_TO }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          SENTRY_ENVIRONMENT: ${{ vars.SENTRY_ENVIRONMENT || 'production' }}
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+          ADMIN_URL: ${{ vars.ADMIN_URL }}
+          PRODUCTION_SITE_URL: ${{ vars.PRODUCTION_SITE_URL }}
+        run: |
+          set -euo pipefail
+          umask 077
+          # Fail closed if required secrets/vars are missing. SMTP_* is optional (empty SMTP_HOST = no mail sent).
+          required=(
+            APP_KEYS API_TOKEN_SALT ADMIN_JWT_SECRET TRANSFER_TOKEN_SALT JWT_SECRET ENCRYPTION_KEY
+            DATABASE_HOST DATABASE_PORT DATABASE_NAME DATABASE_USERNAME DATABASE_PASSWORD
+            UPLOAD_S3_BUCKET UPLOAD_S3_ACCESS_KEY_ID UPLOAD_S3_SECRET_ACCESS_KEY UPLOAD_S3_ENDPOINT
+            PUBLIC_URL ADMIN_URL
+          )
+          for key in "${required[@]}"; do
+            if [ -z "${!key:-}" ]; then
+              echo "::error::Missing required production secret/var: $key"
+              exit 1
+            fi
+          done
+          if [ -z "${SMTP_HOST:-}" ]; then
+            echo "::warning::SMTP_HOST empty: admin password-reset and invitation mails will not be sent"
+          fi
+          if [ -z "${PRODUCTION_SITE_URL:-}" ]; then
+            echo "::warning::PRODUCTION_SITE_URL empty: SEO canonical / og:url of Blog and News stay empty"
+          fi
+          envsubst < .env.production > .env
+          chmod 600 .env
+
+      - name: Start stack from GHCR image
+        env:
+          CMS_IMAGE: ${{ needs.build-and-push.outputs.image }}
+          CMS_HOST_PORT: ${{ vars.CMS_HOST_PORT || '1337' }}
+          CMS_CPUS: ${{ vars.CMS_CPUS || '1.00' }}
+          CMS_MEM_LIMIT: ${{ vars.CMS_MEM_LIMIT || '1g' }}
+        run: |
+          set -euo pipefail
+          docker compose --env-file .env -f docker/docker-compose.production.yml pull
+          docker compose --env-file .env -f docker/docker-compose.production.yml up -d --no-build
+
+      - name: Health check
+        env:
+          CMS_HOST_PORT: ${{ vars.CMS_HOST_PORT || '1337' }}
+        run: |
+          set -euo pipefail
+          # Strapi answers 204 on /_health. First boot on an empty DB syncs the whole schema and runs core migrations, so allow ~20 min.
+          for i in $(seq 1 400); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:${CMS_HOST_PORT}/_health" || true)
+            echo "Health attempt $i/400 -> HTTP $code"
+            if [ "$code" = "204" ]; then
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "::error::Service did not become healthy"
+          docker ps -a --filter name=motmaina-cms-prod --format 'status: {{.Status}}' || true
+          docker inspect -f 'state={{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} restarts={{.RestartCount}}' motmaina-cms-prod || true
+          # TCP reach to the DB from inside the container (a hang with no Strapi logs is usually a blocked DB port)
+          docker exec motmaina-cms-prod node -e "const n=require('net');const s=n.connect({host:process.env.DATABASE_HOST,port:+process.env.DATABASE_PORT,timeout:5000});s.on('connect',()=>{console.log('db tcp ok');s.destroy()});s.on('timeout',()=>{console.log('db tcp TIMEOUT');s.destroy()});s.on('error',e=>console.log('db tcp error',e.code))" || true
+          docker logs --tail 100 motmaina-cms-prod || true
+          exit 1
+
+      - name: Create first admin
+        if: ${{ inputs.create_admin }}
+        env:
+          CMS_HOST_PORT: ${{ vars.CMS_HOST_PORT || '1337' }}
+          STRAPI_ADMIN_EMAIL: ${{ secrets.STRAPI_ADMIN_EMAIL }}
+          STRAPI_ADMIN_PASSWORD: ${{ secrets.STRAPI_ADMIN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "$STRAPI_ADMIN_EMAIL" ] || [ -z "$STRAPI_ADMIN_PASSWORD" ]; then
+            echo "::error::Set secrets STRAPI_ADMIN_EMAIL and STRAPI_ADMIN_PASSWORD"
+            exit 1
+          fi
+          # /admin/init is public and reports whether any admin exists: idempotent, never adds a second super admin.
+          if curl -fs "http://127.0.0.1:${CMS_HOST_PORT}/admin/init" | grep -q '"hasAdmin":true'; then
+            echo "An admin already exists, skipping."
+            exit 0
+          fi
+          # Credentials go through the container env, not the command line.
+          docker exec -e STRAPI_ADMIN_EMAIL -e STRAPI_ADMIN_PASSWORD motmaina-cms-prod sh -c \
+            'npx strapi admin:create-user --email "$STRAPI_ADMIN_EMAIL" --password "$STRAPI_ADMIN_PASSWORD" --firstname Admin --lastname CMS'
+
+      - name: Verify deployment
+        run: |
+          docker ps | grep motmaina-cms-prod
+          docker logs --tail 20 motmaina-cms-prod
+
+      - name: Cleanup secrets and Docker after deploy
+        if: ${{ always() }}
+        run: |
+          rm -f .env
+          # Shared runner (also serves the dr_tariq site): touch only CMS images, never global prunes. Keep the one the container uses.
+          keep=$(docker inspect -f '{{.Image}}' motmaina-cms-prod 2>/dev/null || true)
+          docker images --no-trunc -q --filter "reference=ghcr.io/${{ github.repository_owner }}/cms-prod" --filter "reference=ghcr.io/${{ github.repository_owner }}/cms-prod@*" \
+            | sort -u | grep -vxF "${keep:-none}" | xargs -r docker rmi -f || true
+
+  reload-nginx:
+    needs: deploy
+    runs-on: [self-hosted, drtariq-runner-v2]
+    environment: production
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Adds only the CMS vhost. The dr_tariq site's own config on this host is left alone.
+      - name: Install Nginx config
+        env:
+          CMS_HOST_PORT: ${{ vars.CMS_HOST_PORT || '1337' }}
+        run: |
+          set -euo pipefail
+          sudo mkdir -p /etc/nginx/sites-available /etc/nginx/sites-enabled
+          # The conf proxies to 127.0.0.1:1337; rewrite it when CMS_HOST_PORT differs.
+          sed "s#127.0.0.1:1337#127.0.0.1:${CMS_HOST_PORT}#" docker/production/nginx/cms.motmaina.io.conf \
+            | sudo tee /etc/nginx/sites-available/cms.motmaina.io.conf > /dev/null
+          sudo ln -sf /etc/nginx/sites-available/cms.motmaina.io.conf /etc/nginx/sites-enabled/cms.motmaina.io.conf
+          sudo nginx -t
+          sudo systemctl reload nginx

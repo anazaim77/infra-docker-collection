@@ -134,3 +134,4 @@ build
 # docker: keep init SQL (*.sql is ignored above)
 !docker/mysql-init/*.sql
 !.env.staging
+!.env.production

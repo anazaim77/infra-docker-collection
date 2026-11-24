@@ -137,6 +137,17 @@ Run **Deploy CMS Staging** manually with `create_admin` ticked. It calls `strapi
 
 Actions -> **Migrate Legacy Content to CMS Staging** -> Run workflow. Inputs: `sites` (`both`, `motmaina`, `dr_tariq`), `only` (comma list of importer names, empty = all, e.g. `site,blog-category`) and `limit` (empty = full import; `3` = mini migration, see Import runner). It runs `node scripts/import/run.mjs --allow-remote` inside `motmaina-cms-stg` (the importer ships in the image) and prints the per-table report in the job log; re-runs only update. The legacy DBs must be reachable from the staging host. Deploy first so the container runs the latest importer.
 
+## Production deploy
+
+Workflows `prod-deployment.yml` (**Deploy CMS Production**) and `prod-migrate.yml` (**Migrate Legacy Content to CMS Production**), both manual, both on runner `[self-hosted, drtariq-runner-v2]` with GitHub environment `production` (set required reviewers there: the tag gate stops branch workflows, the reviewers gate stops everything else; check it is active before the first run).
+
+- **Deploy**: choose **Use workflow from -> Tags** (`vX.Y.Z` or `vX.Y.Z-rc.N`, commit must be on master; branches are rejected). It builds `ghcr.io/<owner>/cms-prod:<tag>` (own package, so the staging prune of package `cms` never touches prod images), renders `.env` from `.env.production` (fails closed on missing keys), starts `docker/docker-compose.production.yml` (container `motmaina-cms-prod`, `127.0.0.1:${CMS_HOST_PORT:-1337}`), waits for `/_health` (204, up to ~20 min), deletes `.env`, and adds only the nginx vhost `docker/production/nginx/cms.motmaina.io.conf` (the dr_tariq site config on that host is untouched; the host port must be free, set var `CMS_HOST_PORT` otherwise). Tick `create_admin` on the first run.
+- **Rollback**: run **Deploy CMS Production** again from an older tag. Schema changes are forward-only, so for data problems restore the DB snapshot instead.
+- **Migrate**: same tag-on-master gate as deploy; type `production` in `confirm`; the rest is the same as staging (`sites`, `only`, `limit`; start with `limit=3`). Deploy first. Re-runs only update.
+- **Secrets** (environment `production`, new values, never reuse staging): the same keys as staging, plus `SENTRY_DSN`. **Vars**: the same as staging; also set `PRODUCTION_SITE_URL=https://motmaina.com`, `SENTRY_ENVIRONMENT` (default `production`), and optionally `CMS_CPUS` / `CMS_MEM_LIMIT` (default 1 CPU / 1g; raise for a full import). Never change `API_TOKEN_SALT` after go-live.
+- **Domain**: `cms.motmaina.io` is a placeholder. If it changes, edit `server_name` in the nginx file and the vars `PUBLIC_URL` / `ADMIN_URL`.
+- **After the first deploy**: create the `backend-read` token (see "Backend API token"), run the migration, then check page codes (`scripts/list-pages-without-code.mjs --allow-remote` must exit 0), take a DB snapshot before the first import.
+
 ## Run without Docker (external DB, e.g. TiDB Cloud)
 
 Requires Node 22 (`.nvmrc`; Strapi supports 20-24) and a MySQL-compatible database with a `cms` database (`utf8mb4_unicode_ci`).
