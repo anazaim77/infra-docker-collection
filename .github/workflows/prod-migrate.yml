@@ -63,7 +63,7 @@ jobs:
     needs: gate
     timeout-minutes: 360
     runs-on: [self-hosted, drtariq-runner-v2]
-    environment: production
+    environment: prod
     steps:
       - name: Run import in the production container
         env:

@@ -52,7 +52,7 @@ jobs:
       contents: read
       packages: write
     runs-on: ubuntu-latest
-    environment: production
+    environment: prod
     outputs:
       image: ${{ steps.set-output.outputs.image }}
     steps:
@@ -108,7 +108,7 @@ jobs:
       packages: read
     runs-on: [self-hosted, drtariq-runner-v2]
     needs: build-and-push
-    environment: production
+    environment: prod
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -258,7 +258,7 @@ jobs:
   reload-nginx:
     needs: deploy
     runs-on: [self-hosted, drtariq-runner-v2]
-    environment: production
+    environment: prod
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
