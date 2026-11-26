@@ -60,18 +60,35 @@ export interface SeoSource {
   cover?: unknown;
   /** Tag names in relation order (cms F19, LP-59): empty keywords become `a, b`. */
   tags?: string[];
-  /** Public page URL (motmaina.com) or null/empty when the entry is not on the motmaina site: fills empty canonicalURL and openGraph.ogUrl. */
+  /** Public page URL (motmaina.com or business.motmaina.com) or null/empty when the entry has no site with a known URL: fills empty canonicalURL and openGraph.ogUrl. */
   url?: string | null;
 }
 
 const ROUTES: Record<string, string> = { 'api::blog.blog': 'blogs', 'api::news-item.news-item': 'news' };
 
-/** `https://motmaina.com/{locale}/blogs|news/{slug}` (slug percent-encoded); null without a base URL, slug, or motmaina site, or when longer than
- *  255 characters (the `string` limit of canonicalURL / ogUrl: a long Arabic slug percent-encoded exceeds it and would make the whole write fail; cms F19 follow-up). */
-export function pageUrl(base: unknown, uid: string, locale: unknown, slug: unknown, onMotmaina: boolean): string | null {
+export type CanonicalSite = 'motmaina' | 'motmaina_business';
+
+/** Public detail URL for Blog / News, or null when the site / type / ids cannot form one.
+ *  - motmaina: `{base}/{locale}/blogs|news/{slug}` (cms F19)
+ *  - motmaina_business news only: `{base}/{locale}/news/{slug}` (TF-1916; same slug-only shape as marketing, business host)
+ *  Slug is percent-encoded. Null when longer than 255 characters (canonicalURL / ogUrl `string` limit; cms F19 follow-up). */
+export function pageUrl(
+  base: unknown,
+  uid: string,
+  locale: unknown,
+  slug: unknown,
+  site: CanonicalSite | null | false,
+): string | null {
   const b = typeof base === 'string' ? base.trim().replace(/\/+$/, '') : '';
-  if (!b || !onMotmaina || !ROUTES[uid] || empty(slug) || empty(locale)) return null;
-  const url = `${b}/${locale}/${ROUTES[uid]}/${encodeURIComponent(String(slug))}`;
+  if (!b || !site || empty(locale) || empty(slug)) return null;
+  if (site === 'motmaina') {
+    if (!ROUTES[uid]) return null;
+    const url = `${b}/${locale}/${ROUTES[uid]}/${encodeURIComponent(String(slug))}`;
+    return url.length > 255 ? null : url;
+  }
+  // motmaina_business: news detail only (blogs / pages stay out of seo-fill for this site)
+  if (uid !== 'api::news-item.news-item') return null;
+  const url = `${b}/${locale}/news/${encodeURIComponent(String(slug))}`;
   return url.length > 255 ? null : url;
 }
 
@@ -145,13 +162,20 @@ async function tagNames(strapi: Core.Strapi, data: any, row: any): Promise<strin
   return found.filter(Boolean).map((t) => t.name);
 }
 
-async function onMotmaina(strapi: Core.Strapi, data: any, row: any): Promise<boolean> {
-  const refs = data && 'sites' in data ? relationRefs(data.sites, (row?.sites ?? []).map((s: any) => s.documentId)) : (row?.sites ?? []).map((s: any) => s.documentId);
+/** Prefer motmaina when both are linked (existing marketing URL wins); then motmaina_business; else null (dr_tariq etc.). */
+async function canonicalSite(strapi: Core.Strapi, data: any, row: any): Promise<CanonicalSite | null> {
+  const refs =
+    data && 'sites' in data
+      ? relationRefs(data.sites, (row?.sites ?? []).map((s: any) => s.documentId))
+      : (row?.sites ?? []).map((s: any) => s.documentId);
+  let business = false;
   for (const r of refs) {
     const k = typeof r === 'number' ? { id: r } : { documentId: r };
-    if ((await strapi.db.query('api::site.site').findOne({ where: k, select: ['code'] }))?.code === 'motmaina') return true;
+    const code = (await strapi.db.query('api::site.site').findOne({ where: k, select: ['code'] }))?.code;
+    if (code === 'motmaina') return 'motmaina';
+    if (code === 'motmaina_business') business = true;
   }
-  return false;
+  return business ? 'motmaina_business' : null;
 }
 
 export function registerSeoFill(strapi: Core.Strapi) {
@@ -174,7 +198,12 @@ export function registerSeoFill(strapi: Core.Strapi) {
     // no row = an update that creates a new locale of the document: fill from the payload alone
     const pick = (f: string) => (data && f in data ? data[f] : row?.[f]);
     const base = data && 'seo' in data ? data.seo : seoForWrite(row?.seo);
-    const url = pageUrl(strapi.config.get('server.productionSiteUrl'), uid, params.locale ?? row?.locale ?? 'ar', pick('slug'), await onMotmaina(strapi, data, row));
+    const site = await canonicalSite(strapi, data, row);
+    const siteBase =
+      site === 'motmaina_business'
+        ? strapi.config.get('server.productionBusinessSiteUrl')
+        : strapi.config.get('server.productionSiteUrl');
+    const url = pageUrl(siteBase, uid, params.locale ?? row?.locale ?? 'ar', pick('slug'), site);
     const filled = fillSeo(base, { title: pick('title'), content: pick('content'), cover: pick('cover_image'), tags: await tagNames(strapi, data, row), url });
     if (JSON.stringify(filled) === JSON.stringify(base ?? {})) return next();
     if (action === 'publish') {

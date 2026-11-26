@@ -1675,7 +1675,7 @@ export interface ApiSiteSite extends Struct.CollectionTypeSchema {
           localized: false;
         };
       }>;
-    code: Schema.Attribute.Enumeration<['dr_tariq', 'motmaina']> &
+    code: Schema.Attribute.Enumeration<['dr_tariq', 'motmaina', 'motmaina_business']> &
       Schema.Attribute.Required &
       Schema.Attribute.Unique &
       Schema.Attribute.SetPluginOptions<{

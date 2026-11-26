@@ -5,7 +5,7 @@
   "options": { "draftAndPublish": false },
   "pluginOptions": { "i18n": { "localized": true } },
   "attributes": {
-    "code": { "type": "enumeration", "enum": ["dr_tariq", "motmaina"], "required": true, "unique": true, "pluginOptions": { "i18n": { "localized": false } } },
+    "code": { "type": "enumeration", "enum": ["dr_tariq", "motmaina", "motmaina_business"], "required": true, "unique": true, "pluginOptions": { "i18n": { "localized": false } } },
     "name": { "type": "string", "required": true, "pluginOptions": { "i18n": { "localized": false } } },
     "site_title": { "type": "string", "pluginOptions": { "i18n": { "localized": true } } },
     "seo": { "type": "component", "component": "shared.site-seo", "repeatable": false, "pluginOptions": { "i18n": { "localized": true } } },

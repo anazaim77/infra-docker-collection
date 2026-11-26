@@ -3,6 +3,7 @@ import type { Core } from '@strapi/strapi';
 export const SITES = [
   { code: 'dr_tariq', name: 'Dr. Tariq' },
   { code: 'motmaina', name: 'Motmaina' },
+  { code: 'motmaina_business', name: 'Motmaina Business' },
 ];
 
 // One entry per consumer site; existing entries (and editor changes) are left alone.

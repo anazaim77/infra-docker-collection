@@ -1,6 +1,6 @@
 # Motmaina CMS
 
-CMS for motmaina and dr_tariq content, built on Strapi 5 (Community Edition, TypeScript).
+CMS for motmaina, motmaina_business and dr_tariq content, built on Strapi 5 (Community Edition, TypeScript).
 The NestJS backend is the only consumer.
 
 ## Quick start (Docker)
@@ -187,6 +187,7 @@ Stop the Docker stack first (or change `STRAPI_HOST_PORT`), both use port 1337.
 | `PUBLIC_URL` | Public base URL of the CMS (links in emails, e.g. `https://cms.example.com`). Empty = derived from host/port |
 | `ADMIN_URL` | Admin panel URL or path (own subdomain, e.g. `https://cms.example.com/admin`). Empty = `/admin`. Also the base of the admin invitation mail link (`/auth/register?registrationToken=...`, cms M2.5); needs an absolute `ADMIN_URL` or `PUBLIC_URL`; if neither is set no invitation mail is sent (warning in the log, the UI link still works) |
 | `PRODUCTION_SITE_URL` | Base URL of the public motmaina site (e.g. `https://motmaina.com`, same name as the marketing app). Fills the empty SEO canonical URL and Open Graph URL of Blog and News on the Motmaina site: `{base}/{locale}/blogs/{slug}` or `/news/{slug}`. Empty = both stay empty. Add it to the GitHub env vars of staging/prod (needs a redeploy) |
+| `PRODUCTION_BUSINESS_SITE_URL` | Base URL of the public business site (e.g. `https://business.motmaina.com`). Fills the empty SEO canonical / og:url of News linked to `motmaina_business`: `{base}/{locale}/news/{slug}` (same slug-only shape as motmaina). Defaults to `https://business.motmaina.com` when unset. |
 | `SERVER_PROXY` | `true` behind a TLS-terminating proxy (staging/prod): Koa trusts `X-Forwarded-Proto`. Default `false` |
 | `STRAPI_HOST_PORT`, `MYSQL_HOST_PORT`, `LOCAL_DB_PASSWORD` | Optional, compose only |
 

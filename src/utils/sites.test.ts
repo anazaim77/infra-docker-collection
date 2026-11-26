@@ -17,9 +17,11 @@ function fake() {
 test('creates ar and en row per site, re-run adds nothing', async () => {
   const f = fake();
   await ensureSites(f.strapi);
-  assert.deepEqual(f.rows.map((r) => `${r.code}:${r.locale}`).sort(), ['dr_tariq:ar', 'dr_tariq:en', 'motmaina:ar', 'motmaina:en']);
+  assert.deepEqual(f.rows.map((r) => `${r.code}:${r.locale}`).sort(), [
+    'dr_tariq:ar', 'dr_tariq:en', 'motmaina:ar', 'motmaina:en', 'motmaina_business:ar', 'motmaina_business:en',
+  ]);
   await ensureSites(f.strapi);
-  assert.equal(f.rows.length, 4);
+  assert.equal(f.rows.length, 6);
 });
 
 test('existing ar-only site gets its en row', async () => {

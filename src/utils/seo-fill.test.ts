@@ -111,15 +111,40 @@ test('fillSeo: Twitter follows the effective meta values and a later meta edit',
 });
 
 test('pageUrl: blog / news, locale, Arabic slug encoded, base slash, non-motmaina, no base', () => {
-  assert.equal(pageUrl('https://motmaina.com', 'api::blog.blog', 'ar', 'my-slug', true), 'https://motmaina.com/ar/blogs/my-slug');
-  assert.equal(pageUrl('https://motmaina.com/', 'api::news-item.news-item', 'en', 'n', true), 'https://motmaina.com/en/news/n');
-  assert.equal(pageUrl('https://motmaina.com', 'api::blog.blog', 'ar', 'مطمئنة-a', true), `https://motmaina.com/ar/blogs/${encodeURIComponent('مطمئنة-a')}`);
+  assert.equal(pageUrl('https://motmaina.com', 'api::blog.blog', 'ar', 'my-slug', 'motmaina'), 'https://motmaina.com/ar/blogs/my-slug');
+  assert.equal(pageUrl('https://motmaina.com/', 'api::news-item.news-item', 'en', 'n', 'motmaina'), 'https://motmaina.com/en/news/n');
+  assert.equal(pageUrl('https://motmaina.com', 'api::blog.blog', 'ar', 'مطمئنة-a', 'motmaina'), `https://motmaina.com/ar/blogs/${encodeURIComponent('مطمئنة-a')}`);
+  assert.equal(pageUrl('https://motmaina.com', 'api::blog.blog', 'ar', 's', null), null);
   assert.equal(pageUrl('https://motmaina.com', 'api::blog.blog', 'ar', 's', false), null);
-  assert.equal(pageUrl('', 'api::blog.blog', 'ar', 's', true), null);
-  assert.equal(pageUrl('https://motmaina.com', 'api::blog.blog', 'ar', 'م'.repeat(40), true), null, 'over 255 chars encoded: no URL (schema limit)');
-  assert.ok(pageUrl('https://motmaina.com', 'api::blog.blog', 'ar', 'a'.repeat(200), true));
-  assert.equal(pageUrl(undefined, 'api::blog.blog', 'ar', 's', true), null);
-  assert.equal(pageUrl('https://motmaina.com', 'api::blog.blog', 'ar', '', true), null);
+  assert.equal(pageUrl('', 'api::blog.blog', 'ar', 's', 'motmaina'), null);
+  assert.equal(pageUrl('https://motmaina.com', 'api::blog.blog', 'ar', 'م'.repeat(40), 'motmaina'), null, 'over 255 chars encoded: no URL (schema limit)');
+  assert.ok(pageUrl('https://motmaina.com', 'api::blog.blog', 'ar', 'a'.repeat(200), 'motmaina'));
+  assert.equal(pageUrl(undefined, 'api::blog.blog', 'ar', 's', 'motmaina'), null);
+  assert.equal(pageUrl('https://motmaina.com', 'api::blog.blog', 'ar', '', 'motmaina'), null);
+});
+
+test('pageUrl: motmaina_business news is slug-only like marketing; blog stays null', () => {
+  const base = 'https://business.motmaina.com';
+  assert.equal(
+    pageUrl(base, 'api::news-item.news-item', 'ar', 'my-slug', 'motmaina_business'),
+    'https://business.motmaina.com/ar/news/my-slug',
+  );
+  assert.equal(
+    pageUrl(`${base}/`, 'api::news-item.news-item', 'en', 'n', 'motmaina_business'),
+    'https://business.motmaina.com/en/news/n',
+  );
+  assert.equal(
+    pageUrl(base, 'api::news-item.news-item', 'ar', 'مطمئنة-a', 'motmaina_business'),
+    `https://business.motmaina.com/ar/news/${encodeURIComponent('مطمئنة-a')}`,
+  );
+  assert.equal(pageUrl(base, 'api::blog.blog', 'ar', 's', 'motmaina_business'), null, 'business blogs have no detail URL in seo-fill');
+  assert.equal(pageUrl(base, 'api::news-item.news-item', 'ar', '', 'motmaina_business'), null);
+  assert.equal(pageUrl('', 'api::news-item.news-item', 'ar', 's', 'motmaina_business'), null);
+  assert.equal(
+    pageUrl(base, 'api::news-item.news-item', 'ar', 'م'.repeat(40), 'motmaina_business'),
+    null,
+    'over 255 chars encoded: no URL (schema limit)',
+  );
 });
 
 test('relationRefs: array, set, connect/disconnect on current', () => {
