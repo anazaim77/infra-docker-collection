@@ -11,6 +11,7 @@ import { applyAuthorLayout, applyLabels, applyLeadingRows, applyTrailingRows, up
 import { registerSingleRelation, relationRowsAfter } from './utils/single-relation';
 import { registerSiteSync, SITE_TYPES } from './utils/site-sync';
 import { registerSeoFill } from './utils/seo-fill';
+import { registerQuestionAnswerUnique } from './utils/question-answer-unique';
 import { closePublicRole, dropDefaultTokens, ensureRoles } from './utils/roles';
 
 const LOCALES = [
@@ -166,6 +167,7 @@ export default {
     registerSingleRelation(strapi);
     registerSiteSync(strapi, relationRowsAfter);
     registerSeoFill(strapi);
+    registerQuestionAnswerUnique(strapi, relationRowsAfter);
     registerInviteMail(strapi);
   },
 

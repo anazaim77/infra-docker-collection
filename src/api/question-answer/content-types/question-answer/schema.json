@@ -1,0 +1,53 @@
+{
+  "kind": "collectionType",
+  "collectionName": "question_answers",
+  "info": {
+    "singularName": "question-answer",
+    "pluralName": "question-answers",
+    "displayName": "Question answer",
+    "description": "Ordered questions for one public URL on one or more sites (not localized; question text resolves by request locale)"
+  },
+  "options": {
+    "draftAndPublish": true
+  },
+  "pluginOptions": {
+    "i18n": {
+      "localized": false
+    }
+  },
+  "attributes": {
+    "url": {
+      "type": "string",
+      "required": true,
+      "maxLength": 2048
+    },
+    "order": {
+      "type": "integer",
+      "required": true,
+      "default": 0
+    },
+    "questions": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::question.question",
+      "inversedBy": "question_answers"
+    },
+    "published_date": {
+      "type": "datetime"
+    },
+    "visibility": {
+      "type": "enumeration",
+      "enum": [
+        "scheduled",
+        "live"
+      ],
+      "default": "live"
+    },
+    "sites": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::site.site",
+      "required": true
+    }
+  }
+}

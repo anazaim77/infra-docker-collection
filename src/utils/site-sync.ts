@@ -6,8 +6,8 @@ import { errors } from '@strapi/utils';
 export const SITE_TYPES = [
   'api::achievement.achievement', 'api::album.album', 'api::banner.banner', 'api::blog-category.blog-category', 'api::blog.blog', 'api::book.book',
   'api::consultation-library-category.consultation-library-category', 'api::consultation-library.consultation-library', 'api::news-category.news-category',
-  'api::news-item.news-item', 'api::page.page', 'api::partner.partner', 'api::publisher.publisher', 'api::video-category.video-category',
-  'api::video-episode.video-episode', 'api::video-program.video-program',
+  'api::news-item.news-item', 'api::page.page', 'api::partner.partner', 'api::publisher.publisher', 'api::question-answer.question-answer',
+  'api::question.question', 'api::video-category.video-category', 'api::video-episode.video-episode', 'api::video-program.video-program',
 ];
 
 // `rowsAfter` = relationRowsAfter of single-relation.ts (passed in so this file has no relative import and stays loadable by the node test runner)
