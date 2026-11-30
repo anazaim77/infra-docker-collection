@@ -17,7 +17,8 @@
     "verify:site-seo-migration": "node scripts/verify/site-seo-migration.mjs",
     "verify:site-to-sites-migration": "node scripts/verify/site-to-sites-migration.mjs",
     "e2e:seo-fill": "node scripts/verify/e2e-seo-fill.mjs",
-    "e2e:sites-required": "node scripts/verify/e2e-sites-required.mjs"
+    "e2e:sites-required": "node scripts/verify/e2e-sites-required.mjs",
+    "seed:partners": "node scripts/seed-partners.mjs"
   },
   "dependencies": {
     "@_sh/strapi-plugin-ckeditor": "8.0.0",
