@@ -145,7 +145,7 @@ Workflows `prod-deployment.yml` (**Deploy CMS Production**) and `prod-migrate.ym
 - **Rollback**: run **Deploy CMS Production** again from an older tag. Schema changes are forward-only, so for data problems restore the DB snapshot instead.
 - **Migrate**: same tag-on-master gate as deploy; type `production` in `confirm`; the rest is the same as staging (`sites`, `only`, `limit`; start with `limit=3`). Deploy first. Re-runs only update.
 - **Secrets** (environment `prod`, new values, never reuse staging): the same keys as staging, plus `SENTRY_DSN`. **Vars**: the same as staging; also set `PRODUCTION_SITE_URL=https://motmaina.com`, `SENTRY_ENVIRONMENT` (default `production`), and optionally `CMS_CPUS` / `CMS_MEM_LIMIT` (default 1 CPU / 1g; raise for a full import). Never change `API_TOKEN_SALT` after go-live.
-- **Domain**: `cms.motmaina.io` is a placeholder. If it changes, edit `server_name` in the nginx file and the vars `PUBLIC_URL` / `ADMIN_URL`.
+- **Domain**: prod is `cms.motmaina.com` (`server_name` in the nginx file must match `PUBLIC_URL` / `ADMIN_URL`). If it changes, edit all three. The file name keeps `.io` and is cosmetic.
 - **After the first deploy**: create the `backend-read` token (see "Backend API token"), run the migration, then check page codes (`scripts/list-pages-without-code.mjs --allow-remote` must exit 0), take a DB snapshot before the first import.
 
 ## Run without Docker (external DB, e.g. TiDB Cloud)
