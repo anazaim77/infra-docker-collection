@@ -1,15 +1,55 @@
 {
   "collectionName": "components_shared_sections",
-  "info": { "displayName": "Section", "icon": "layer-group", "description": "Child section of a page" },
+  "info": {
+    "displayName": "Section",
+    "icon": "layer-group",
+    "description": "Child section of a page"
+  },
   "options": {},
   "attributes": {
-    "title": { "type": "string", "required": true },
-    "legacy_id": { "type": "integer" },
+    "code": {
+      "type": "string",
+      "maxLength": 100
+    },
+    "title": {
+      "type": "string",
+      "required": true
+    },
+    "legacy_id": {
+      "type": "integer"
+    },
     "content": {
       "type": "customField",
       "customField": "plugin::ckeditor5.CKEditor",
-      "options": { "preset": "motmaina" },
-      "pluginOptions": { "i18n": { "localized": true } }
+      "options": {
+        "preset": "motmaina"
+      },
+      "pluginOptions": {
+        "i18n": {
+          "localized": true
+        }
+      }
+    },
+    "image": {
+      "type": "media",
+      "multiple": false,
+      "required": false,
+      "allowedTypes": [
+        "images"
+      ]
+    },
+    "icon": {
+      "type": "media",
+      "multiple": false,
+      "required": false,
+      "allowedTypes": [
+        "images"
+      ]
+    },
+    "sub_sections": {
+      "type": "component",
+      "repeatable": true,
+      "component": "shared.sub-section"
     }
   }
 }

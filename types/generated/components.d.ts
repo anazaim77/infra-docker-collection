@@ -21,6 +21,10 @@ export interface SharedSection extends Struct.ComponentSchema {
     icon: 'layer-group';
   };
   attributes: {
+    code: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 100;
+      }>;
     content: Schema.Attribute.RichText &
       Schema.Attribute.CustomField<
         'plugin::ckeditor5.CKEditor',
@@ -33,7 +37,40 @@ export interface SharedSection extends Struct.ComponentSchema {
           localized: true;
         };
       }>;
+    icon: Schema.Attribute.Media<'images'>;
+    image: Schema.Attribute.Media<'images'>;
     legacy_id: Schema.Attribute.Integer;
+    sub_sections: Schema.Attribute.Component<'shared.sub-section', true>;
+    title: Schema.Attribute.String & Schema.Attribute.Required;
+  };
+}
+
+export interface SharedSubSection extends Struct.ComponentSchema {
+  collectionName: 'components_shared_sub_sections';
+  info: {
+    description: 'Child of a page section; no nested sub-sections';
+    displayName: 'Sub-section';
+    icon: 'layer-group';
+  };
+  attributes: {
+    code: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 100;
+      }>;
+    content: Schema.Attribute.RichText &
+      Schema.Attribute.CustomField<
+        'plugin::ckeditor5.CKEditor',
+        {
+          preset: 'motmaina';
+        }
+      > &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }>;
+    icon: Schema.Attribute.Media<'images'>;
+    image: Schema.Attribute.Media<'images'>;
     title: Schema.Attribute.String & Schema.Attribute.Required;
   };
 }
@@ -85,6 +122,7 @@ declare module '@strapi/strapi' {
       'shared.section': SharedSection;
       'shared.seo': SharedSeo;
       'shared.social-link': SharedSocialLink;
+      'shared.sub-section': SharedSubSection;
     }
   }
 }
