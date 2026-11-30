@@ -141,10 +141,12 @@ async function setLeadingRows(strapi: Core.Strapi) {
   for (const [uid, rows] of Object.entries(LEADING_ROWS)) await updateConf(strapi, uid, (c) => applyLeadingRows(c, rows));
 }
 
-// Blog and News: the SEO block (SEO plugin component, localized) is the last row of the edit form, identical on both.
+// Blog, News, and Page: the SEO block (SEO plugin component, localized) is the last row of the edit form.
 const SEO_ROW = [[{ name: 'seo', size: 12 }]];
 async function setSeoLayout(strapi: Core.Strapi) {
-  for (const uid of ['api::blog.blog', 'api::news-item.news-item']) await updateConf(strapi, uid, (c) => applyTrailingRows(c, SEO_ROW));
+  for (const uid of ['api::blog.blog', 'api::news-item.news-item', 'api::page.page']) {
+    await updateConf(strapi, uid, (c) => applyTrailingRows(c, SEO_ROW));
+  }
 }
 
 // Author picker (cms F10): the relation replaces the hidden string in the layout; reviewers on Blog and News only, identical on both.
