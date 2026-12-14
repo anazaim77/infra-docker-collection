@@ -7,6 +7,13 @@ log/
 temp_bu/
 secrets/
 tailscale-state/
+mssql/data/
+mssql/log/
+mssql/temp_bu/
+mssql/secrets/
+mssql/.env
+mysql-phpmyadmin/data/
+postgres-pgadmin/data/
 
 # Database backups
 *.sql
@@ -26,7 +33,7 @@ tailscale-state/
 
 # OS files
 .DS_Store
-Thumbs.db 
+Thumbs.db
 
 # Jellyfin
 jellyfin/cache
