@@ -71,6 +71,15 @@ $RECYCLE.BIN/
 *.sqlite
 *.sqlite3
 
+# Local SQL Server data and secrets
+mssql/data/
+mssql/log/
+mssql/temp_bu/
+mssql/secrets/
+mssql/.env
+mysql-phpmyadmin/data/
+postgres-pgadmin/data/
+
 
 ############################
 # Misc.
